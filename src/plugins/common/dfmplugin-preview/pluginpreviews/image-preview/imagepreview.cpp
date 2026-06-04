@@ -9,17 +9,13 @@
 #include <dfm-base/utils/fileutils.h>
 #include "imageview.h"
 
-#include <DAnchors>
-
 #include <QImageReader>
 #include <QProcess>
 #include <QMimeType>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QFileInfo>
 #include <QMimeData>
 
-DWIDGET_USE_NAMESPACE
 DFMBASE_USE_NAMESPACE
 using namespace plugin_filepreview;
 
@@ -72,9 +68,19 @@ void ImagePreview::initialize(QWidget *window, QWidget *statusBar)
     messageStatusBar->setStyleSheet("QLabel{font-family: Helvetica;\
                                    font-size: 12px;\
                                    font-weight: 300;}");
-
-    DAnchorsBase(messageStatusBar).setCenterIn(statusBar);
+    messageStatusBar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    messageStatusBar->setAlignment(Qt::AlignCenter);
     messageStatusBar->show();
+}
+
+QWidget *ImagePreview::statusBarWidget() const
+{
+    return messageStatusBar;
+}
+
+Qt::Alignment ImagePreview::statusBarWidgetAlignment() const
+{
+    return Qt::AlignCenter;
 }
 
 bool ImagePreview::setFileUrl(const QUrl &url)

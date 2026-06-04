@@ -32,6 +32,9 @@ public:
 
     QWidget *contentWidget() const override;
 
+    QWidget *statusBarWidget() const override;
+    Qt::Alignment statusBarWidgetAlignment() const override;
+
     QString title() const override;
 
 private:
