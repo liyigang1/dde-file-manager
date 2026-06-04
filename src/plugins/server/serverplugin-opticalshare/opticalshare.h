@@ -5,17 +5,17 @@
 #ifndef OPTICALSHARE_H
 #define OPTICALSHARE_H
 
-#include "daemonplugin_opticalshare_global.h"
+#include "serverplugin_opticalshare_global.h"
 
 #include <dfm-framework/dpf.h>
 
 class OpticalShareDBus;
-DAEMONPOPTICALSHARE_BEGIN_NAMESPACE
+SERVERPOPTICALSHARE_BEGIN_NAMESPACE
 
 class OpticalShare : public DPF_NAMESPACE::Plugin
 {
     Q_OBJECT
-    Q_PLUGIN_METADATA(IID "org.deepin.plugin.daemon" FILE "opticalshare.json")
+    Q_PLUGIN_METADATA(IID "org.deepin.plugin.server" FILE "opticalshare.json")
 
 public:
     virtual void initialize() override;
@@ -25,5 +25,5 @@ private:
     QScopedPointer<OpticalShareDBus> mng;
 };
 
-DAEMONPOPTICALSHARE_END_NAMESPACE
+SERVERPOPTICALSHARE_END_NAMESPACE
 #endif   // OPTICALSHARE_H

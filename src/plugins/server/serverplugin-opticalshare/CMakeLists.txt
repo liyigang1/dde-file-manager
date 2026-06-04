@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(daemonplugin-opticalshare)
+project(serverplugin-opticalshare)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
@@ -39,5 +39,5 @@ install(TARGETS
     ${PROJECT_NAME}
     LIBRARY
     DESTINATION
-    ${DFM_PLUGIN_DAEMON_EDGE_DIR}
+    ${DFM_PLUGIN_SERVER_EDGE_DIR}
 )

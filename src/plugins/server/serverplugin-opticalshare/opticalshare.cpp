@@ -5,8 +5,8 @@
 #include "opticalshare.h"
 #include "opticalsharedbus.h"
 
-namespace daemonplugin_opticalshare {
-DFM_LOG_REISGER_CATEGORY(DAEMONPOPTICALSHARE_NAMESPACE)
+SERVERPOPTICALSHARE_BEGIN_NAMESPACE
+DFM_LOG_REISGER_CATEGORY(SERVERPOPTICALSHARE_NAMESPACE)
 
 void OpticalShare::initialize()
 {
@@ -18,4 +18,4 @@ bool OpticalShare::start()
     return true;
 }
 
-}   // namespace daemonplugin_opticalshare
+SERVERPOPTICALSHARE_END_NAMESPACE

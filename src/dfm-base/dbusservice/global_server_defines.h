@@ -116,8 +116,8 @@ inline constexpr char kMessage[] { "message" };
 }   // namespace NetworkMountParamKey
 
 namespace OpticalShareDBusInfo {
-inline constexpr char kService[] { "com.deepin.filemanager.daemon" };
-inline constexpr char kPath[] { "/com/deepin/filemanager/daemon/OpticalShare" };
+inline constexpr char kService[] { "org.deepin.filemanager.server" };
+inline constexpr char kPath[] { "/org/deepin/filemanager/server/OpticalShare" };
 inline constexpr char kInterface[] { "org.deepin.Filemanager.OpticalShare" };
 }   // namespace OpticalShareDBusInfo
 

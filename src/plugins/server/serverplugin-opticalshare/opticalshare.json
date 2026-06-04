@@ -1,5 +1,5 @@
 {
-    "Name" : "daemonplugin-opticalshare",
+    "Name" : "serverplugin-opticalshare",
     "Version" : "1.0.0",
     "CompatVersion" : "1.0.0",
     "Vendor" : "The Uniontech Software Technology Co., Ltd.",
@@ -7,7 +7,7 @@
     "License" : [
     ],
     "Category" : "",
-    "Description" : "Optical disc burning state management plugin for the dde-file-manager-daemon.",
+    "Description" : "Optical disc burning state management plugin for the dde-file-manager-server.",
     "UrlLink" : "https://www.uniontech.com",
     "Depends" : [
     ]

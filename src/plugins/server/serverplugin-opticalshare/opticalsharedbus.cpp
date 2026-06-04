@@ -5,7 +5,7 @@
 #include "opticalsharedbus.h"
 
 #include "opticalshareadaptor.h"
-#include "daemonplugin_opticalshare_global.h"
+#include "serverplugin_opticalshare_global.h"
 
 #include <dfm-base/dbusservice/global_server_defines.h>
 
@@ -13,17 +13,19 @@
 #include <QDBusConnectionInterface>
 #include <QDateTime>
 
+#include <unistd.h>
+
 using namespace GlobalServerDefines;
+using namespace serverplugin_opticalshare;
 
-DAEMONPOPTICALSHARE_USE_NAMESPACE
-
-static constexpr char kOpticalShareObjPath[] { "/com/deepin/filemanager/daemon/OpticalShare" };
+static constexpr char kOpticalShareObjPath[] { "/org/deepin/filemanager/server/OpticalShare" };
 
 OpticalShareDBus::OpticalShareDBus(QObject *parent)
     : QObject(parent), QDBusContext()
 {
-    fmInfo() << "OpticalShareDBus: initializing service";
-    QDBusConnection::systemBus().registerObject(kOpticalShareObjPath, this, QDBusConnection::ExportAdaptors);
+    fmInfo() << "OpticalShareDBus: initializing service on session bus";
+    // Register object on session bus (service org.deepin.filemanager.server is already registered by core plugin)
+    QDBusConnection::sessionBus().registerObject(kOpticalShareObjPath, this, QDBusConnection::ExportAdaptors);
     adapter = new OpticalShareAdaptor(this);
 }
 
@@ -120,16 +122,6 @@ QVariantMap OpticalShareDBus::normalizeBurnAttribute(const QVariantMap &attribut
 
 qulonglong OpticalShareDBus::callerUid() const
 {
-    auto *interface = QDBusConnection::systemBus().interface();
-    if (!interface || message().service().isEmpty())
-        return 0;
-
-    auto reply = interface->serviceUid(message().service());
-    if (!reply.isValid()) {
-        fmWarning() << "OpticalShareDBus::callerUid: failed to resolve service uid for" << message().service()
-                    << ", error:" << reply.error().message();
-        return 0;
-    }
-
-    return reply.value();
+    // For session bus, the caller is always the same user (the session user)
+    return static_cast<qulonglong>(getuid());
 }
