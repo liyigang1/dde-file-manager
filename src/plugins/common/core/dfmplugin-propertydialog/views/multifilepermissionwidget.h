@@ -40,6 +40,7 @@ private:
     bool canChmodByFs(const QUrl &url);
     bool canChmodByFile(const FileInfoPointer &info);
     void disablePermissionComboBox();
+    void updateComboBoxViewPalette();
 
     DTK_WIDGET_NAMESPACE::DComboBox *ownerComboBox { Q_NULLPTR };
     DTK_WIDGET_NAMESPACE::DComboBox *groupComboBox { Q_NULLPTR };

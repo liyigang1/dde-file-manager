@@ -14,6 +14,7 @@
 #include <dfm-framework/event/event.h>
 
 #include <DFontSizeManager>
+#include <DGuiApplicationHelper>
 #include <DLabel>
 #include <DFrame>
 
@@ -101,6 +102,10 @@ void MultiFilePermissionWidget::initUI()
                                        QFont::Normal);
     mainFrame->setLayout(mainFrameLay);
     setContent(mainFrame);
+    updateComboBoxViewPalette();
+    connect(DGuiApplicationHelper::instance(),
+            &DGuiApplicationHelper::themeTypeChanged,
+            this, &MultiFilePermissionWidget::updateComboBoxViewPalette);
 }
 
 void MultiFilePermissionWidget::loadData(const QList<QUrl> &urls)
@@ -279,6 +284,18 @@ bool MultiFilePermissionWidget::canChmodByFile(const FileInfoPointer &info)
         return false;
 
     return true;
+}
+
+void MultiFilePermissionWidget::updateComboBoxViewPalette()
+{
+    QPalette palette = this->palette();
+    QColor bgColor;
+    if (DGuiApplicationHelper::instance()->themeType() == DGuiApplicationHelper::LightType)
+        bgColor.setRgb(255, 255, 255);
+    else
+        bgColor.setRgb(40, 40, 40);
+    palette.setColor(QPalette::Background, bgColor);
+    setPalette(palette);
 }
 
 void MultiFilePermissionWidget::disablePermissionComboBox()
