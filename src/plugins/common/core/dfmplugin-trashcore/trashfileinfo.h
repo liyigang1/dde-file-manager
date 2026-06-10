@@ -17,6 +17,7 @@ class TrashFileInfo : public DFMBASE_NAMESPACE::ProxyFileInfo
 
 public:
     explicit TrashFileInfo(const QUrl &url);
+    explicit TrashFileInfo(); // 创建trash root url的fileinfo，可以使用initQuerierAsync，不影响其他模块的使用
     ~TrashFileInfo() override;
 
     virtual bool initQuerier() override;

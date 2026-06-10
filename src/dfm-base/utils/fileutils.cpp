@@ -72,6 +72,7 @@ const static int kDefaultMemoryPageSize = 4096;
 
 QMutex FileUtils::cacheCopyingMutex;
 QSet<QUrl> FileUtils::copyingUrl;
+std::atomic_int FileUtils::trashStatus { 0 };
 
 static float codecConfidenceForData(const QTextCodec *codec, const QByteArray &data, const QLocale::Country &country);
 
@@ -426,10 +427,16 @@ bool FileUtils::isCdRomDevice(const QUrl &url)
 
 bool FileUtils::trashIsEmpty()
 {
+    int status = trashStatus.load(std::memory_order_acquire);
+    if (status > 0)
+        return status == kTrashStatusEmpty;
+    // 未命中，同步查询
     // not use cache, because some times info unreliable, such as watcher inited temporality
     auto info = InfoFactory::create<FileInfo>(trashRootUrl(), Global::CreateFileInfoType::kCreateFileInfoSync);
     if (info) {
-        return info->countChildFile() == 0;
+        bool empty = info->countChildFile() == 0;
+        setTrashStatus(empty ? kTrashStatusEmpty : kTrashStatusNotEmpty);
+        return empty;
     }
     return true;
 }
@@ -1241,6 +1248,16 @@ QString FileUtils::preprocessingFileNameEndWithSpace(QString name)
         name.chop(1);
     }
     return name;
+}
+
+void FileUtils::setTrashStatus(const int status)
+{
+    trashStatus.store(status, std::memory_order_release);
+}
+
+int FileUtils::getTrashStatus()
+{
+    return trashStatus.load(std::memory_order_acquire);
 }
 
 QUrl DesktopAppUrl::trashDesktopFileUrl()

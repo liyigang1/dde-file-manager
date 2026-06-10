@@ -286,11 +286,7 @@ bool TrashHelper::customRoleDisplayName(const QUrl &url, const Global::ItemRoles
 
 void TrashHelper::onTrashStateChanged(const bool isEmpty)
 {
-    if (isEmpty == isTrashEmpty.load(std::memory_order_acquire)) // 状态未变，直接返回
-        return;
-
-    isTrashEmpty.store(isEmpty, std::memory_order_release); // 更新原子状态
-
+    // onTrashStateChanged订阅的dfmplugin_trashcore中的trashstatechanged事件，再这个信号之前FileUtils的全局trash状态已初始化
     if (isEmpty)  // ★ 回收站变空
         return; // trash 变空时无需通知窗口刷新,workspace通过signal_Model_EmptyDir事件调用
 
@@ -305,36 +301,18 @@ void TrashHelper::onTrashStateChanged(const bool isEmpty)
     }
 }
 
-void TrashHelper::updateTrashEmptyStateAsync(const bool handlWin)
-{
-    auto info = InfoFactory::create<FileInfo>(FileUtils::trashRootUrl());
-    if (info.isNull())
-        return;
-    auto func = [this, info, handlWin](bool ok, void *data) {
-        Q_UNUSED(data);
-        if (!ok)
-            return;
-        bool empty = info->countChildFile() == 0;
-        // 使用 CAS 操作确保状态没有被其他同步操作（如 onTrashNotEmptyState）更新为非空onTrashEmptyState来处理
-        isTrashEmpty.store(empty, std::memory_order_release);
-        if (!handlWin || !empty)
-            return;
-
-        const QList<quint64> &windowIds = FMWindowsIns.windowIdList();
-        for (const quint64 winId : windowIds) {
-            auto window = FMWindowsIns.findWindowById(winId);
-            if (window) {
-                const QUrl &url = window->currentUrl();
-                if (url.scheme() == scheme())
-                    TrashEventCaller::sendShowEmptyTrash(winId, false);
-            }
-        }
-    };
-    info->initQuerierAsync(0, func);
-}
-
 void TrashHelper::onTrashEmptyState() {
-    updateTrashEmptyStateAsync(true);
+    FileUtils::setTrashStatus(kTrashStatusEmpty);
+
+    const QList<quint64> &windowIds = FMWindowsIns.windowIdList();
+    for (const quint64 winId : windowIds) {
+        auto window = FMWindowsIns.findWindowById(winId);
+        if (window) {
+            const QUrl &url = window->currentUrl();
+            if (url.scheme() == scheme())
+                TrashEventCaller::sendShowEmptyTrash(winId, false);
+        }
+    }
 }
 
 void TrashHelper::trashNotEmpty()
@@ -344,19 +322,22 @@ void TrashHelper::trashNotEmpty()
 
 bool TrashHelper::trashEmpty() const
 {
-    return isTrashEmpty.load(std::memory_order_acquire);
+    auto trashStat = FileUtils::getTrashStatus();
+    if (trashStat == kTrashStatusUninitialized)
+        return true;
+    return trashStat == kTrashStatusEmpty;
 }
 
 void TrashHelper::onTrashNotEmptyState()
 {
-    isTrashEmpty.store(false, std::memory_order_release);
+    FileUtils::setTrashStatus(kTrashStatusNotEmpty);
     const QList<quint64> &windowIds = FMWindowsIns.windowIdList();
     for (const quint64 winId : windowIds) {
         auto window = FMWindowsIns.findWindowById(winId);
         if (window) {
             const QUrl &url = window->currentUrl();
             if (url.scheme() == scheme())
-                TrashEventCaller::sendShowEmptyTrash(winId, !isTrashEmpty.load(std::memory_order_acquire));
+                TrashEventCaller::sendShowEmptyTrash(winId, true);
         }
     }
 }
@@ -365,7 +346,6 @@ TrashHelper::TrashHelper(QObject *parent)
     : QObject(parent)
 {
     initEvent();
-    updateTrashEmptyStateAsync();
 }
 
 void TrashHelper::initEvent()

@@ -80,15 +80,10 @@ Q_SIGNALS:
 
 private:
     void onTrashStateChanged(const bool isEmpty);
-    void updateTrashEmptyStateAsync(const bool handlWin = false);
 
 private:
     explicit TrashHelper(QObject *parent = nullptr);
     void initEvent();
-
-private:
-    DFMBASE_NAMESPACE::LocalFileWatcher *trashFileWatcher { nullptr };
-    std::atomic_bool isTrashEmpty { false };
 };
 
 }

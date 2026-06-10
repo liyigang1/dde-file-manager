@@ -13,6 +13,12 @@
 
 namespace dfmbase {
 
+enum TrashStatusState : int {
+    kTrashStatusUninitialized = 0,
+    kTrashStatusEmpty = 1,
+    kTrashStatusNotEmpty = 2
+};
+
 class FileUtils
 {
 public:
@@ -95,9 +101,13 @@ public:
     static bool isMountNetWorkStart(const QString &str);
     static QString preprocessingFileNameEndWithSpace(QString name);
 
+    static void setTrashStatus(const int status);
+    static int getTrashStatus();
+
 private:
     static QMutex cacheCopyingMutex;
     static QSet<QUrl> copyingUrl;
+    static std::atomic_int trashStatus; // 0表示trash的stat还没有初始化，1表示为空，2表示为非空
 };
 
 class DesktopAppUrl

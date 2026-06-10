@@ -4,6 +4,7 @@
 
 #include "trashcoreeventsender.h"
 #include "utils/trashcorehelper.h"
+#include "trashfileinfo.h"
 
 #include <dfm-base/dfm_global_defines.h>
 #include <dfm-base/base/standardpaths.h>
@@ -25,15 +26,16 @@ DFMBASE_USE_NAMESPACE
 TrashCoreEventSender::TrashCoreEventSender(QObject *parent)
     : QObject(parent)
 {
-    auto info = InfoFactory::create<FileInfo>(FileUtils::trashRootUrl());
-    auto func = [this, info](bool ok, void *data){
+    // 创建trash:///的fileinfo，这么创建才不会再构造函数中初始化
+    QSharedPointer<FileInfo> info(new TrashFileInfo);
+    auto func = [info](bool ok, void *data){
         Q_UNUSED(data);
         if (!ok)
             return;
-        isTrashEmpty.store(info->countChildFile() == 0, std::memory_order_release);
+        auto empty = info->countChildFile() == 0;
+        FileUtils::setTrashStatus(empty ? kTrashStatusEmpty : kTrashStatusNotEmpty);
     };
-    if (!info.isNull())
-        info->initQuerierAsync(0, func);
+    info->initQuerierAsync(0, func);
     initTrashWatcher();
 }
 
@@ -48,20 +50,19 @@ void TrashCoreEventSender::initTrashWatcher()
 
 void TrashCoreEventSender::updateTrashStateAsync()
 {
-    auto info = InfoFactory::create<FileInfo>(FileUtils::trashRootUrl());
-    if (info.isNull())
-        return;
-
-    auto func = [this, info](bool ok, void *data){
+    // 创建trash:///的fileinfo，这么创建才不会再构造函数中初始化
+    QSharedPointer<FileInfo> info(new TrashFileInfo);
+    auto func = [info](bool ok, void *data){
         Q_UNUSED(data);
         if (!ok)
             return;
 
         const bool empty = info->countChildFile() == 0;
-        if (empty == isTrashEmpty.load(std::memory_order_acquire))
+        auto trashStat = FileUtils::getTrashStatus();
+        if (trashStat != kTrashStatusUninitialized && empty == (trashStat == kTrashStatusEmpty))
             return;
 
-        isTrashEmpty.store(empty, std::memory_order_release);
+        FileUtils::setTrashStatus(empty ? kTrashStatusEmpty : kTrashStatusNotEmpty);
 
         dpfSignalDispatcher->publish("dfmplugin_trashcore", "signal_TrashCore_TrashStateChanged", empty);
     };

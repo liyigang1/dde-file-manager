@@ -45,20 +45,24 @@ void TrashFileInfoPrivate::initTargetAsync(int ioPriority, FileInfo::initQuerier
             StandardPaths::location(StandardPaths::kTrashLocalFilesPath));
         auto ancestorInfo = QSharedPointer<DFileInfo>::create(urlTrashFiles);
         dAncestorsFileInfo = ancestorInfo;
+        if (ancestorInfo.isNull()) {
+            if (func)
+                func(true, userData);
+            return;
+        }
+
         ancestorInfo->initQuerierAsync(ioPriority,
             [this, func, userData, urlTrashFiles](bool ok, void *) {
-                if (ok) {
-                    targetUrl = urlTrashFiles;
-                    originalUrl = QUrl();
-                    auto proxy = InfoFactory::create<FileInfo>(targetUrl);
-                    if (proxy)
-                        q->setProxy(proxy);
-                    if (func)
-                        func(true, userData);
-                } else {
-                    if (func)
-                        func(false, userData);
-                }
+            // ~/.local/share/Trash/files目录不存在时，这里是本地的这个filesinfo查询失败
+            // 但是trash:///查询是成功的，这里还是应该返回成功
+            Q_UNUSED(ok);
+            targetUrl = urlTrashFiles;
+            originalUrl = QUrl();
+            auto proxy = InfoFactory::create<FileInfo>(targetUrl);
+            if (proxy)
+                q->setProxy(proxy);
+            if (func)
+                func(true, userData);
             }, nullptr);
         return;
     }
@@ -229,8 +233,13 @@ TrashFileInfo::TrashFileInfo(const QUrl &url)
     : ProxyFileInfo(url), d(new TrashFileInfoPrivate(this))
 {
     d->dFileInfo.reset(new DFileInfo(url));
-    if (!FileUtils::isTrashRootFile(url))
-        initQuerier();
+    initQuerier();
+}
+
+TrashFileInfo::TrashFileInfo()
+    : ProxyFileInfo(FileUtils::trashRootUrl()), d(new TrashFileInfoPrivate(this))
+{
+    d->dFileInfo.reset(new DFileInfo(url));
 }
 
 TrashFileInfo::~TrashFileInfo()

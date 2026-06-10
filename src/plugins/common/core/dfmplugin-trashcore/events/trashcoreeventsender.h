@@ -39,7 +39,6 @@ private:
 
 private:
     QSharedPointer<DFMBASE_NAMESPACE::AbstractFileWatcher> trashFileWatcher = nullptr;
-    std::atomic_bool isTrashEmpty { false };
 };
 
 }
