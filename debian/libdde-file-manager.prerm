@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# Stop running services before package removal/upgrade.
+# See libdde-file-manager.preinst for why pidof+kill is used instead of pkill
+# and why the daemon system unit is also stopped via systemctl.
+
+kill_service() {
+    local name="$1"
+    local pids
+    pids=$(pidof "$name")
+    if [ -z "$pids" ]; then
+        echo "Process $name is not running."
+        return 0
+    fi
+    echo "Process $name (PID: $pids) found. Sending SIGKILL..."
+    # shellcheck disable=SC2086 -- pids is intentionally word-split for multi-PID
+    kill -KILL $pids 2>/dev/null
+    echo "Process $name has been killed."
+}
+
+systemctl stop dde-filemanager-daemon.service 2>/dev/null || true
+kill_service "dde-file-manager-server"
+kill_service "dde-file-manager-daemon"

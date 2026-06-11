@@ -23,31 +23,17 @@ done
 }
 #end dfm-upgrade
 
-kill_service() {
-       local SERVER_NAME="$1"
-	PID=$(pidof "$SERVER_NAME")
-
-	if [ -z "$PID" ]; then
-	    echo "Process $SERVER_NAME is not running."
-	    return 0
-	fi
-
-	echo "Process $SERVER_NAME (PID: $PID) found. Sending SIGKILL..."
-	kill -KILL "$PID"
-	echo "Process $SERVER_NAME has been killed."
-}
-
-
 # Main function
 main() {
-    # Upgrade
     echo "Starting create upgrade flag"
     createUpgradeFlag
 
-    echo "Starting postinst script execution"
-
-    kill_service "dde-file-manager-server"
-    kill_service "dde-file-manager-daemon"
+    # Services stopped by preinst are intentionally NOT restarted here:
+    # both daemon (system unit) and server (user-session unit) are
+    # DBus-activated, so they come back automatically on first use.
+    # Reloading the unit definitions is owned by the dde-file-manager package's
+    # own maintainer scripts (via dh_installsystemd), since libdde-file-manager
+    # ships no unit files.
 
     echo "Finished postinst script execution"
 }

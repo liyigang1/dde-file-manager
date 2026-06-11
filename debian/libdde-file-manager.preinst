@@ -1,0 +1,30 @@
+#!/bin/bash
+
+# Stop running services BEFORE dpkg unpacks and replaces the shared libraries,
+# so that no process keeps using the old .so files while they are swapped out.
+#
+# dde-filemanager-daemon is a system unit (stopped via systemctl).
+# dde-file-manager (server) is a user-session unit invisible to the system
+# manager, so its process is killed by name. pidof+kill is used instead of
+# pkill because the 15-char comm truncation makes both comm "dde-file-manage"
+# while pidof matches the full executable name.
+
+kill_service() {
+    local name="$1"
+    local pids
+    pids=$(pidof "$name")
+    if [ -z "$pids" ]; then
+        echo "Process $name is not running."
+        return 0
+    fi
+    echo "Process $name (PID: $pids) found. Sending SIGKILL..."
+    # shellcheck disable=SC2086 -- pids is intentionally word-split for multi-PID
+    kill -KILL $pids 2>/dev/null
+    echo "Process $name has been killed."
+}
+
+# daemon: stop the system unit so systemd state stays consistent.
+systemctl stop dde-filemanager-daemon.service 2>/dev/null || true
+# server (user session) + daemon fallback: kill by name, works for both.
+kill_service "dde-file-manager-server"
+kill_service "dde-file-manager-daemon"
