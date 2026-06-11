@@ -4,6 +4,16 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+function doMount() {
+    gdbus call -y \
+        -d com.deepin.filemanager.daemon \
+        -o /com/deepin/filemanager/daemon/MountControl \
+        -m com.deepin.filemanager.daemon.MountControl.Mount \
+        "$1" \
+        "{'fsType': <'ulnfs'>}" \
+        -t 1
+}
+
 start_time=$(date "+%Y-%m-%d %H:%M:%S.%3N")
 echo -e "\n>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> started mounting ulnfs at [${start_time}]"
 echo "dfm_INFO: user: $USER, uid: `id -u`, home: $HOME"
@@ -45,13 +55,15 @@ if [ "$ulnfs_enable" == "true" ]; then
             continue
         fi
 
-        gdbus call -y \
-            -d com.deepin.filemanager.daemon \
-            -o /com/deepin/filemanager/daemon/MountControl \
-            -m com.deepin.filemanager.daemon.MountControl.Mount \
-            "${abs_path}" \
-            "{'fsType': <'ulnfs'>}" \
-            -t 1
+        ret=1
+        for i in 1 2 3; do
+            doMount "$abs_path" && ret=0 && break
+            sleep 3
+        done
+        if [ "$ret" -ne 0 ]; then
+            echo "dfm_ERROR: mount failed after 3 attempts."
+            ps aux | grep dde-file-manager-daemon | grep -v grep
+        fi
 
         step_time=$(date "+%Y-%m-%d %H:%M:%S.%3N")
         echo -e "dfm_INFO: finished mount ${abs_path} at [${step_time}]\n"
