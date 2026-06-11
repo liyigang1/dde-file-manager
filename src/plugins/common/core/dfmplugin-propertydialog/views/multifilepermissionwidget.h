@@ -22,6 +22,7 @@ public:
                                        QWidget *parent = Q_NULLPTR);
 
     void getOrgPermissonBoxState(FilePropertyState &states);
+    void disablePermissionComboBox();
 
 Q_SIGNALS:
     void ownerComboxChanged(int index);
@@ -39,7 +40,6 @@ private:
     void initConnect();
     bool canChmodByFs(const QUrl &url);
     bool canChmodByFile(const FileInfoPointer &info);
-    void disablePermissionComboBox();
     void updateComboBoxViewPalette();
 
     DTK_WIDGET_NAMESPACE::DComboBox *ownerComboBox { Q_NULLPTR };

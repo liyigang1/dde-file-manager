@@ -4,6 +4,7 @@
 
 #include "multifilepropertiesdialog.h"
 #include "events/propertyeventcall.h"
+#include "utils/propertydialogmanager.h"
 
 #include <dfm-base/base/schemefactory.h>
 #include <dfm-base/utils/universalutils.h>
@@ -210,6 +211,14 @@ void MultiFilePropertiesDialog::initUI()
     QVBoxLayout *dialogLay = qobject_cast<QVBoxLayout *>(layout());
     if (dialogLay) {
         dialogLay->addLayout(vlayContent, 1);
+    }
+
+    // 判断是否筛选权限视图
+    if (!fileUrls.isEmpty()) {
+        PropertyFilterType controlFilter = PropertyDialogManager::instance().basicFiledFiltes(fileUrls.at(0));
+        if ((controlFilter & PropertyFilterType::kPermission) > 0) {
+            permInfoWidget->disablePermissionComboBox();
+        }
     }
 }
 
