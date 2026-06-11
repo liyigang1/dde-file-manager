@@ -1,10 +1,12 @@
-// SPDX-FileCopyrightText: 2021 - 2023 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2021 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "file/local/localfilewatcher.h"
 #include "file/local/private/localfilewatcher_p.h"
 #include <dfm-base/base/urlroute.h>
+#include <dfm-base/utils/universalutils.h>
+#include <dfm-base/utils/fileutils.h>
 
 #include <dfm-io/dwatcher.h>
 
@@ -85,7 +87,8 @@ void LocalFileWatcherPrivate::initFileWatcher()
         qCWarning(logDFMBase, "watcher create failed.");
         abort();
     }
-    watcher->setWatchType(DWatcher::WatchType::kDir);
+    if (UniversalUtils::urlEquals(url, FileUtils::trashRootUrl()))
+        watcher->setWatchType(DWatcher::WatchType::kDir);
 }
 /*!
  * \brief AbstractFileWatcher::initConnect 初始化dfm-io中文件监视器的信号连接
