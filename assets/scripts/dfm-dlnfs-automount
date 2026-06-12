@@ -57,21 +57,14 @@ if [ "$dlnfs_enable" == "true" ] && [ "$ulnfs_enable" != "true" ]; then
             continue
         fi
 
-        # do dlnfs mount for $abs_path.
-        doMount $abs_path
-
-        if [ $? == "1" ]; then
-            echo "execute failed!!! wait and retry..."
-            echo ""
+        ret=1
+        for i in 1 2 3; do
+            doMount "$abs_path" && ret=0 && break
             sleep 3
-
-            doMount $abs_path
-            if [ $? == "1" ]; then
-                echo "still failed after retry, please check daemon status."
-                ps aux | grep dde-file-manager-daemon | grep -v grep
-                echo "stop trying mount dlnfs."
-                exit 1
-            fi
+        done
+        if [ "$ret" -ne 0 ]; then
+            echo "dfm_ERROR: mount failed after 3 attempts."
+            ps aux | grep dde-file-manager-daemon | grep -v grep
         fi
 
         step_time=$(date "+%Y-%m-%d %H:%M:%S.%3N")
