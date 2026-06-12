@@ -230,8 +230,15 @@ void TitleBarHelper::handlePressed(QWidget *sender, const QString &text, bool *i
         if (info && info->exists() && info->isAttributes(OptInfoType::kIsFile)) {
             if (UniversalUtils::isChooserDialogProcess()) {
                 QUrl parentUrl = info->urlOf(FileInfo::FileUrlInfoType::kParentUrl);
-                parentUrl.setQuery("selectUrl=" + url.toString());
-                TitleBarEventCaller::sendCd(sender, parentUrl);
+                // 如果当前 workspace 的 rootUrl 已经是目标文件的父目录，
+                // 则直接选中文件，避免不必要的 cd 导航和视图重刷
+                if (UniversalUtils::urlEquals(currentUrl, parentUrl)) {
+                    quint64 winId = TitleBarHelper::windowId(sender);
+                    dpfSlotChannel->push("dfmplugin_workspace", "slot_View_SelectFiles", winId, QList<QUrl>() << url);
+                } else {
+                    parentUrl.setQuery("selectUrl=" + url.toString());
+                    TitleBarEventCaller::sendCd(sender, parentUrl);
+                }
             } else {
                 TitleBarEventCaller::sendOpenFile(sender, url);
             }
