@@ -30,6 +30,8 @@
 
 static constexpr int kMaximumHeightOfTwoRow { 52 };
 static constexpr int kMaximumHeightOfOneRow { 31 };
+static constexpr int kIconWidth { 152 };
+static constexpr int kIconHeight { 39 };
 
 DCORE_USE_NAMESPACE
 DWIDGET_USE_NAMESPACE
@@ -122,10 +124,8 @@ void ComputerPropertyDialog::iniUI()
     } else {
         logoIcon = QIcon::fromTheme("dfm_deepin_logo");
     }
-    QSize iconSize(152, 39);
-    qreal dpr = devicePixelRatioF(); // 或 qApp->devicePixelRatio()
-    QPixmap pixmap = logoIcon.pixmap(iconSize * dpr);
-    pixmap.setDevicePixelRatio(dpr);
+    QPixmap pixmap = logoIcon.pixmap(kIconWidth, kIconHeight);
+    pixmap.setDevicePixelRatio(devicePixelRatioF());
     computerIcon->setPixmap(pixmap);
 
     basicInfo = new DLabel(tr("Basic Info"), this);
