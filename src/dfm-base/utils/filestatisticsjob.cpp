@@ -773,15 +773,16 @@ void FileStatisticsJob::statisticsRealPathSingle()
 
             struct stat64 statBuffer;
             const auto currentPath = QDir::cleanPath(directory_url.path() + QDir::separator() + entry->d_name);
-            if (::stat64(currentPath.toStdString().data(), &statBuffer) != 0)
-                continue;
             QUrl currentFile = QUrl::fromLocalFile(currentPath);
 
-            d->processFile(currentFile, &statBuffer, followLink, directory_queue);
-
+            // 如果是无效的链接文件使用stat64函数失败，所以没有统计到这个文件，导致没法彻底删除
             if (!d->sizeInfo.isNull())
                 d->sizeInfo->allFiles << currentFile;
 
+            if (::stat64(currentPath.toStdString().data(), &statBuffer) != 0)
+                continue;
+
+            d->processFile(currentFile, &statBuffer, followLink, directory_queue);
         }
         closedir(dir);
     }
