@@ -224,6 +224,14 @@ bool UsbRepairMonitor::isUsbDevice(const QString &blockObjPath, QString *deviceN
     if (connectionBus != "usb")
         return false;
 
+    // Optical drives (e.g. external USB CD/DVD drives) are not flash storage devices
+    // and are out of scope for USB repair. They report ConnectionBus=="usb" and
+    // Removable==true too, so exclude them via the Drive.Optical property.
+    if (driveIface.property("Optical").toBool()) {
+        fmDebug() << "UsbRepairMonitor: optical drive, skipping:" << blockObjPath;
+        return false;
+    }
+
     if (deviceName) {
         *deviceName = driveIface.property("Id").toString();
         QString vendor = driveIface.property("Vendor").toString();
