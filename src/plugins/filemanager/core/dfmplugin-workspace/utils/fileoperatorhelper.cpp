@@ -80,6 +80,7 @@ void FileOperatorHelper::openFilesByMode(const FileView *view, const QList<QUrl>
 {
     auto windowId = WorkspaceHelper::instance()->windowId(view);
 
+    QList<QUrl> openUrls;
     for (const QUrl &url : urls) {
         const FileInfoPointer &fileInfoPtr = InfoFactory::create<FileInfo>(url);
         if (fileInfoPtr) {
@@ -113,12 +114,15 @@ void FileOperatorHelper::openFilesByMode(const FileView *view, const QList<QUrl>
                 continue;
             }
         }
-
-        const QList<QUrl> &openUrls = { url };
-        dpfSignalDispatcher->publish(GlobalEventType::kOpenFiles,
-                                     windowId,
-                                     openUrls);
+        openUrls.append(url);
     }
+
+    if (openUrls.isEmpty())
+        return;
+
+    dpfSignalDispatcher->publish(GlobalEventType::kOpenFiles,
+                                 windowId,
+                                 openUrls);
 }
 
 void FileOperatorHelper::openFilesByApp(const FileView *view, const QList<QUrl> &urls, const QList<QString> &apps)

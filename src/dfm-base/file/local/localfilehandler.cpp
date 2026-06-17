@@ -411,6 +411,9 @@ bool LocalFileHandler::openFilesByApp(const QList<QUrl> &fileUrls, const QString
     for (const auto &url : fileUrls) {
         filePathsStr << url.toString();
     }
+    std::sort(filePathsStr.begin(), filePathsStr.end(), [](const QString &a, const QString &b) {
+        return FileUtils::compareByStringEx(a, b);
+    });
 
     QString terminalFlag = QString(g_desktop_app_info_get_string(appInfo, "Terminal"));
     if (terminalFlag == "true") {
@@ -1221,9 +1224,12 @@ bool LocalFileHandlerPrivate::doOpenFiles(const QMultiMap<QString, QString> &inf
         return false;
     bool result { false };
     for (const auto &key : infos.uniqueKeys()) {
-        auto urls = infos.values(key);
+        QList<QString> urls = infos.values(key);
+        std::sort(urls.begin(), urls.end(), [](const QString &a, const QString &b) {
+            return FileUtils::compareByStringEx(a, b);
+        });
         bool tmp = launchApp(key, urls);
-        result = result ? result : tmp;
+        result = result || tmp;
         if (tmp) {
             // workaround since DTK apps doesn't support the recent file spec.
             // spec: https://www.freedesktop.org/wiki/Specifications/desktop-bookmark-spec/
