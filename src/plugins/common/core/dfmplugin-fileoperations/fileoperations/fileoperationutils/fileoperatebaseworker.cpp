@@ -860,6 +860,11 @@ bool FileOperateBaseWorker::shouldUseBlockWriteType() const
         return false;
     }
 
+    // 如果是可以移除的block设备是同步模式，采用自己统计，使用blockwrite统计，多任务拷贝进度有问题
+    if (targetIsRemovable && workData->isBlockDevice && workData->exBlockSyncEveryWrite) {
+        return false;
+    }
+
     // Get target filesystem type
     const QString &targetFsType = dfmio::DFMUtils::fsTypeFromUrl(targetOrgUrl);
 

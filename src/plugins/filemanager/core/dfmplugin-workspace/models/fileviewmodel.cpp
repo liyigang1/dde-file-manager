@@ -785,22 +785,13 @@ void FileViewModel::onFileThumbUpdated(const QUrl &url, const QString &thumb)
         return;
 
     updateThumbnailIcon(updateIndex, thumb);
-    auto view = qobject_cast<FileView *>(QObject::parent());
-    if (view) {
-        view->update(updateIndex);
-    } else {
-        Q_EMIT dataChanged(updateIndex, updateIndex);
-    }
+    Q_EMIT dataChanged(updateIndex, updateIndex);
+
 }
 
 void FileViewModel::onFileUpdated(const int show)
 {
-    auto view = qobject_cast<FileView *>(QObject::parent());
-    if (view) {
-        view->update(index(show, 0, rootIndex()));
-    } else {
-        Q_EMIT dataChanged(index(show, 0, rootIndex()), index(show, 0, rootIndex()));
-    }
+    Q_EMIT dataChanged(index(show, 0, rootIndex()), index(show, 0, rootIndex()));
 }
 
 void FileViewModel::onInsert(const int firstIndex, const int count)

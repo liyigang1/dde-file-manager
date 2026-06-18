@@ -407,9 +407,6 @@ bool FileUtils::isLocalDevice(const QUrl &url)
     if (isGvfsFile(url))
         return false;
 
-    if (DeviceUtils::isExternalBlock(url))
-        return false;
-
     if (DevProxyMng->isFileOfProtocolMounts(url.path()))
         return false;
 

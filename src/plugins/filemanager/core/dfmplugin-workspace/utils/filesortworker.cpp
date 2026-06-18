@@ -557,6 +557,10 @@ bool FileSortWorker::handleWatcherUpdateFile(const SortInfoPointer child)
 
     sortInfoUpdateByFileInfo(info);
 
+    // info 的updateAttributes后会接收到fileinfo的更新信号，执行handleFileInfoUpdated处理
+    if (!info->extendAttributes(ExtInfoType::kFileLocalDevice).toBool())
+        return false;
+
     return handleUpdateFile(child->fileUrl());
 }
 

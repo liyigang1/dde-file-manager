@@ -37,12 +37,12 @@ FileWatcherWorker::~FileWatcherWorker()
 void FileWatcherWorker::doFileDeleted(const QUrl &fileUrl)
 {
     assert(qApp->thread() != QThread::currentThread());
-    fmInfo() << "FileWatcherWorker::doFileDeleted: url=" << fileUrl << "stopped=" << rootptr->stoped;
+    fmInfo() << "FileWatcherWorker::doFileDeleted: url=" << fileUrl << "stopped=" << rootptr->stopped;
     // 自己删除可以执行
-    if (rootptr->stoped || !isSubFile(fileUrl))
+    if (rootptr->stopped || !isSubFile(fileUrl))
         return;
 
-    FinallyUtil time([this]{
+    FinallyUtil defer([this]{
         doCheckAndStartTimer();
     });
     // 删除的是自己
@@ -67,21 +67,28 @@ void FileWatcherWorker::doFileDeleted(const QUrl &fileUrl)
 
 }
 
-void FileWatcherWorker::dofileMoved(const QUrl &fromUrl, const QUrl &toUrl)
+void FileWatcherWorker::doFileMoved(const QUrl &fromUrl, const QUrl &toUrl)
 {
     assert(qApp->thread() != QThread::currentThread());
     fmInfo() << "FileWatcherWorker::dofileMoved: from=" << fromUrl << "to=" << toUrl;
-    // 处理以前的
+    if (rootptr->stopped)
+        return;
+    // 补充：发射重命名过程开始信号（UI反馈）
+    emit rootptr->renameFileProcessStarted();
     doFileDeleted(fromUrl);
+    // 补充：刷新目标URL缓存
+    auto info = InfoCacheController::instance().getCacheInfo(toUrl);
+    if (info)
+        info->updateAttributes();
 
-    dofileCreated(toUrl);
+    doFileCreated(toUrl);
 }
 
-void FileWatcherWorker::dofileCreated(const QUrl &fileUrl)
+void FileWatcherWorker::doFileCreated(const QUrl &fileUrl)
 {
     assert(qApp->thread() != QThread::currentThread());
-    fmInfo() << "FileWatcherWorker::dofileCreated: url=" << fileUrl << "stopped=" << rootptr->stoped;
-    if (rootptr->stoped || !isSubFile(fileUrl))
+    fmInfo() << "FileWatcherWorker::dofileCreated: url=" << fileUrl << "stopped=" << rootptr->stopped;
+    if (rootptr->stopped || !isSubFile(fileUrl))
         return;
 
     // 判断update和remove中是否存在存在就移除
@@ -96,11 +103,11 @@ void FileWatcherWorker::dofileCreated(const QUrl &fileUrl)
 void FileWatcherWorker::doFileUpdated(const QUrl &fileUrl)
 {
     assert(qApp->thread() != QThread::currentThread());
-    fmInfo() << "FileWatcherWorker::doFileUpdated: url=" << fileUrl << "stopped=" << rootptr->stoped;
-    if (rootptr->stoped || !isSubFile(fileUrl) || UniversalUtils::urlEquals(fileUrl, rootptr->url))
+    fmInfo() << "FileWatcherWorker::doFileUpdated: url=" << fileUrl << "stopped=" << rootptr->stopped;
+    if (rootptr->stopped || !isSubFile(fileUrl) || UniversalUtils::urlEquals(fileUrl, rootptr->url))
         return;
 
-    FinallyUtil time([this]{
+    FinallyUtil defer([this]{
         doCheckAndStartTimer();
     });
     // 如果在增加或者移除中就不添加
@@ -119,13 +126,13 @@ void FileWatcherWorker::doFileUpdated(const QUrl &fileUrl)
 void FileWatcherWorker::doWatcherEvent()
 {
     assert(qApp->thread() != QThread::currentThread());
-    dalayTimeStart = false;
+    delayTimeStart = false;
     doWatcherSubEvent();
 }
 
 void FileWatcherWorker::doWatcherSubEvent()
 {
-    if (rootptr->stoped)
+    if (rootptr->stopped)
         return;
     // 处理添加文件
     if (!removes.isEmpty()) {
@@ -144,9 +151,9 @@ void FileWatcherWorker::doWatcherSubEvent()
 
 void FileWatcherWorker::doCheckAndStartTimer()
 {
-    if (dalayTimeStart)
+    if (delayTimeStart)
         return;
-    dalayTimeStart = true;
+    delayTimeStart = true;
     emit rootptr->watcherTimerStart();
 }
 
@@ -185,14 +192,14 @@ FileIteratorWorker::~FileIteratorWorker()
 void FileIteratorWorker::handleTraversalResults(const QList<FileInfoPointer> &children, const QString &travseToken)
 {
     assert(qApp->thread() != QThread::currentThread());
-    fmInfo() << "FileIteratorWorker::handleTraversalResults: children count=" << children.size() << "token=" << travseToken << "stopped=" << rootptr->stoped;
-    if (rootptr->stoped)
+    fmInfo() << "FileIteratorWorker::handleTraversalResults: children count=" << children.size() << "token=" << travseToken << "stopped=" << rootptr->stopped;
+    if (rootptr->stopped)
         return;
 
     QList<SortInfoPointer> sortInfos;
     QList<FileInfoPointer> infos;
     std::for_each(children.begin(), children.end(), [this, &sortInfos, &infos](const FileInfoPointer &info){
-        if (rootptr->stoped)
+        if (rootptr->stopped)
             return;
         auto sortInfo = rootptr->addChild(info);
         if (!sortInfo)
@@ -211,7 +218,7 @@ void FileIteratorWorker::handleTraversalResults(const QList<FileInfoPointer> &ch
 void FileIteratorWorker::handleTraversalResultsUpdate(const QList<SortInfoPointer> &children, const QString &travseToken)
 {
     assert(qApp->thread() != QThread::currentThread());
-    if (children.isEmpty() || rootptr->stoped)
+    if (children.isEmpty() || rootptr->stopped)
         return;
 
     rootptr->addChildren(children);
@@ -223,7 +230,7 @@ void FileIteratorWorker::handleTraversalResultsUpdate(const QList<SortInfoPointe
 void FileIteratorWorker::handleTraversalLocalResult(QList<SortInfoPointer> children, dfmio::DEnumerator::SortRoleCompareFlag sortRole, Qt::SortOrder sortOrder, bool isMixDirAndFile, const QString &travseToken)
 {
     assert(qApp->thread() != QThread::currentThread());
-    if (rootptr->stoped)
+    if (rootptr->stopped)
         return;
     rootptr->originSortRole = sortRole;
     rootptr->originSortOrder = sortOrder;
@@ -236,28 +243,28 @@ void FileIteratorWorker::handleTraversalLocalResult(QList<SortInfoPointer> child
 
 void FileIteratorWorker::handleTraversalFinish(const QString &travseToken)
 {
-    if (rootptr->stoped)
+    if (rootptr->stopped)
         return;
-    rootptr->itStatus = RootInfoWorker::IteratorStatus::kFinshed;
+    rootptr->itStatus = RootInfoWorker::IteratorStatus::kFinished;
     emit rootptr->traversalFinished(travseToken);
 }
 
 void FileIteratorWorker::handleTraversalSort(const QString &travseToken)
 {
-    if (rootptr->stoped)
+    if (rootptr->stopped)
         return;
     emit rootptr->requestSort(travseToken, rootptr->url);
 }
 
 void FileIteratorWorker::handleGetSourceData(const QString &currentToken)
 {
-    if (rootptr->stoped)
+    if (rootptr->stopped)
         return;
 
     QList<SortInfoPointer> newDatas = rootptr->sourceDataList;
 
-    emit rootptr->sourceDatas(currentToken, newDatas, rootptr->originSortRole, rootptr->originSortOrder, rootptr->originMixSort, rootptr->itStatus == RootInfoWorker::IteratorStatus::kFinshed);
-    if (rootptr->itStatus == RootInfoWorker::IteratorStatus::kFinshed) {
+    emit rootptr->sourceDatas(currentToken, newDatas, rootptr->originSortRole, rootptr->originSortOrder, rootptr->originMixSort, rootptr->itStatus == RootInfoWorker::IteratorStatus::kFinished);
+    if (rootptr->itStatus == RootInfoWorker::IteratorStatus::kFinished) {
         emit rootptr->requestSort(currentToken, rootptr->url);
         emit rootptr->traversalFinished(currentToken);
     }
@@ -266,6 +273,9 @@ void FileIteratorWorker::handleGetSourceData(const QString &currentToken)
 RootInfoWorker::RootInfoWorker(const QUrl &url, QObject *parent)
     : QObject (parent), url(url)
 {
+    // 补充hiddenFileUrl初始化（从旧代码迁移）
+    hiddenFileUrl.setScheme(url.scheme());
+    hiddenFileUrl.setPath(DFMIO::DFMUtils::buildFilePath(url.path().toStdString().c_str(), ".hidden", nullptr));
     it.reset(new FileIteratorWorker(this));
     watch.reset(new FileWatcherWorker(this));
     keyWords = KeywordExtractorManager::instance().extractor().extractFromUrl(url);
@@ -278,7 +288,7 @@ RootInfoWorker::~RootInfoWorker()
 
 void RootInfoWorker::stop()
 {
-    stoped = true;
+    stopped = true;
 }
 
 QSharedPointer<FileIteratorWorker> RootInfoWorker::iteratorWorker() const
@@ -293,14 +303,14 @@ QSharedPointer<FileWatcherWorker> RootInfoWorker::watcherWorker() const
 
 void RootInfoWorker::addChildren(const QSet<QUrl> &urlList)
 {
-    if (stoped)
+    if (stopped)
         return;
-    fmInfo() << "RootInfoWorker::addChildren(QSet): url count=" << urlList.size() << "stopped=" << stoped;
+    fmInfo() << "RootInfoWorker::addChildren(QSet): url count=" << urlList.size() << "stopped=" << stopped;
     QList<SortInfoPointer> newSortInfo;
 
     bool isContainHidd = false;
     std::for_each(urlList.begin(), urlList.end(),[this, &isContainHidd, &newSortInfo](QUrl url) {
-        if (stoped)
+        if (stopped)
             return;
         url.setPath(url.path());
 
@@ -327,29 +337,18 @@ void RootInfoWorker::addChildren(const QSet<QUrl> &urlList)
         Q_EMIT watcherUpdateHideFile(hiddenFileUrl);
 }
 
-void RootInfoWorker::addChildren(const QList<FileInfoPointer> &children)
-{
-    if (stoped)
-        return;
-    std::for_each(children.begin(), children.end(), [this](const FileInfoPointer child){
-        if (stoped)
-            return;
-        addChild(child);
-    });
-}
-
 void RootInfoWorker::addChildren(const QList<SortInfoPointer> &children, const int start)
 {
     // 这里搜索时不能使用增量更新，以前的SortInfo也有修改，所以前面搜索出来的有可能搜索的内容没有显示出来
     Q_UNUSED(start);
-    if (stoped)
+    if (stopped)
         return;
 
     childrenUrlList.clear();
     sourceDataList = children;
 
     std::for_each(children.begin(), children.end(), [this](const SortInfoPointer file){
-        if (!file || stoped)
+        if (!file || stopped)
             return;
         childrenUrlList.append(file->fileUrl());
     });
@@ -380,7 +379,7 @@ SortInfoPointer RootInfoWorker::addChild(const FileInfoPointer &child)
 
 SortInfoPointer RootInfoWorker::sortFileInfo(const FileInfoPointer &info)
 {
-    if (!info || stoped)
+    if (!info || stopped)
         return nullptr;
     SortInfoPointer sortInfo(new SortFileInfo);
     sortInfo->setUrl(info->urlOf(UrlInfoType::kUrl));
@@ -399,14 +398,14 @@ SortInfoPointer RootInfoWorker::sortFileInfo(const FileInfoPointer &info)
 
 void RootInfoWorker::removeChildren(const QSet<QUrl> &urlList)
 {
-    if (stoped)
+    if (stopped)
         return;
     QList<SortInfoPointer> removeChildren {};
     int childIndex = -1;
     QList<QUrl> removeUrls;
     emit InfoCacheController::instance().removeCacheFileInfo(urlList.toList());
     std::for_each(urlList.begin(), urlList.end(), [this, &removeUrls, &removeChildren, &childIndex](const QUrl &fileUrl){
-        if (stoped)
+        if (stopped)
             return;
         auto url = fileUrl;
         url.setPath(url.path());
@@ -446,7 +445,7 @@ void RootInfoWorker::removeChildren(const QSet<QUrl> &urlList)
 
 FileInfoPointer RootInfoWorker::fileInfo(const QUrl &url)
 {
-    if (stoped)
+    if (stopped)
         return nullptr;
     FileInfoPointer info = InfoFactory::create<FileInfo>(url, Global::CreateFileInfoType::kCreateFileInfoSync);
     if (!info.isNull())
@@ -474,7 +473,7 @@ FileInfoPointer RootInfoWorker::fileInfo(const QUrl &url)
 
 SortInfoPointer RootInfoWorker::updateChild(const QUrl &url)
 {
-    if (stoped)
+    if (stopped)
         return nullptr;
     SortInfoPointer sort { nullptr };
 
@@ -500,11 +499,11 @@ SortInfoPointer RootInfoWorker::updateChild(const QUrl &url)
 
 void RootInfoWorker::updateChildren(const QSet<QUrl> &urls)
 {
-    if (stoped)
+    if (stopped)
         return;
     QList<SortInfoPointer> updates;
     std::for_each(urls.begin(), urls.end(), [this, &updates](const QUrl url) {
-        if (stoped)
+        if (stopped)
             return;
         auto sort = updateChild(url);
         if (sort)
@@ -642,11 +641,11 @@ void RootInfo::startWatcher()
     connect(watcher.data(), &AbstractFileWatcher::fileDeleted,
             rootWorker->watcherWorker().data(), &FileWatcherWorker::doFileDeleted, Qt::QueuedConnection);
     connect(watcher.data(), &AbstractFileWatcher::subfileCreated,
-            rootWorker->watcherWorker().data(), &FileWatcherWorker::dofileCreated, Qt::QueuedConnection);
+            rootWorker->watcherWorker().data(), &FileWatcherWorker::doFileCreated, Qt::QueuedConnection);
     connect(watcher.data(), &AbstractFileWatcher::fileAttributeChanged,
             rootWorker->watcherWorker().data(), &FileWatcherWorker::doFileUpdated, Qt::QueuedConnection);
     connect(watcher.data(), &AbstractFileWatcher::fileRename,
-            rootWorker->watcherWorker().data(), &FileWatcherWorker::dofileMoved, Qt::QueuedConnection);
+            rootWorker->watcherWorker().data(), &FileWatcherWorker::doFileMoved, Qt::QueuedConnection);
 
     watcher->restartWatcher();
 }
@@ -780,6 +779,7 @@ void RootInfo::initConnection()
     connect(rootWorker.data(), &RootInfoWorker::watcherUpdateHideFile, this, &RootInfo::watcherUpdateHideFile, Qt::QueuedConnection);
     connect(rootWorker.data(), &RootInfoWorker::watcherUpdateFile, this, &RootInfo::watcherUpdateFile, Qt::QueuedConnection);
     connect(rootWorker.data(), &RootInfoWorker::watcherUpdateFiles, this, &RootInfo::watcherUpdateFiles, Qt::QueuedConnection);
+    connect(rootWorker.data(), &RootInfoWorker::renameFileProcessStarted, this, &RootInfo::renameFileProcessStarted, Qt::QueuedConnection);
 
     // 连接root处理信号
     connect(rootWorker.data(), &RootInfoWorker::requestCloseTab, this, &RootInfo::requestCloseTab, Qt::QueuedConnection);
