@@ -788,10 +788,6 @@ TaskHandler TaskHandlers::UpdateIndexHandler(const IndexContext &context)
             fmDebug() << "[UpdateIndexHandler] Ensuring all changes are committed before optimization";
             writer->commit();
 
-            fmDebug() << "[UpdateIndexHandler] Starting index optimization";
-            writer->optimize();
-            fmDebug() << "[UpdateIndexHandler] Index optimization completed";
-
             result.success = true;
             fmDebug() << "[UpdateIndexHandler] Index update completed successfully for path:" << path;
 

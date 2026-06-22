@@ -40,20 +40,6 @@ TextIndexCreatorApp::~TextIndexCreatorApp()
 bool TextIndexCreatorApp::initialize(const QString &pluginPath)
 {
     return runtime->initialize(pluginPath);
-    fmInfo() << "TextIndexCreatorApp: Initializing with plugin path:" << pluginPath;
-
-    // Lower process priority to avoid impacting user experience
-    DFMBASE_NAMESPACE::ProcessPriorityManager::lowerAllAvailablePriorities(true);
-
-    // Load plugins
-    int pluginCount = m_pluginLoader->loadPlugins(pluginPath);
-    if (pluginCount == 0) {
-        fmWarning() << "TextIndexCreatorApp: No plugins loaded";
-        return false;
-    }
-
-    fmInfo() << "TextIndexCreatorApp: Initialization complete, loaded" << pluginCount << "plugins";
-    return true;
 }
 
 void TextIndexCreatorApp::run()

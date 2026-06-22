@@ -28,6 +28,20 @@ public:
     bool initialized = false;
     qint32 expectedSize = 0;
     int outputFd = -1;
+
+    ~WorkerPipePrivate()
+    {
+        if (stdinNotifier) {
+            stdinNotifier->disconnect();
+            stdinNotifier->deleteLater();
+            stdinNotifier = nullptr;
+        }
+
+        if (outputFd >= 0) {
+            ::close(outputFd);
+            outputFd = -1;
+        }
+    }
 };
 
 WorkerPipe::WorkerPipe(QObject *parent)
@@ -37,13 +51,6 @@ WorkerPipe::WorkerPipe(QObject *parent)
 
 WorkerPipe::~WorkerPipe()
 {
-    if (d->stdinNotifier) {
-        delete d->stdinNotifier;
-    }
-
-    if (d->outputFd >= 0) {
-        ::close(d->outputFd);
-    }
 }
 
 bool WorkerPipe::initialize()
@@ -65,7 +72,7 @@ bool WorkerPipe::initialize()
     }
 
     // Create socket notifier to watch stdin
-    d->stdinNotifier = new QSocketNotifier(STDIN_FILENO, QSocketNotifier::Read, this);
+    d->stdinNotifier = new QSocketNotifier(STDIN_FILENO, QSocketNotifier::Read);
     connect(d->stdinNotifier, &QSocketNotifier::activated,
             this, [this](int) {
         readFromStdin();
