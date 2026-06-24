@@ -837,6 +837,11 @@ bool DeviceUtils::isBuiltInDisk(const QVariantMap &devInfo)
     return isBuiltInDisk(toHash(devInfo));
 }
 
+QString DeviceUtils::mountPointOfProtocolDevice(const QUrl &url)
+{
+    return DevProxyMng->mountPointOfProtocolDevice(url);
+}
+
 bool DeviceUtils::findDlnfsPath(const QString &target, Compare func)
 {
     Q_ASSERT(func);

@@ -227,6 +227,26 @@ QStringList DeviceProxyManager::resolveDeviceNode(const QString &node, const QVa
     return blkMonitor->resolveDeviceNode(node, opt);
 }
 
+QString DeviceProxyManager::mountPointOfProtocolDevice(const QUrl &url)
+{
+    d->initMounts();
+    QReadLocker lk(&d->lock);
+    auto normUrl = url.toString();
+    if (normUrl.endsWith("/"))
+        normUrl.chop(1);
+    for (auto iter = d->allMounts.constKeyValueBegin(); iter != d->allMounts.constKeyValueEnd(); ++iter) {
+        auto key = iter.base().key();  // 缓存key，避免重复调用
+        if (key.startsWith(kBlockDeviceIdPrefix))
+            continue;
+        if (key.endsWith("/"))
+            key.chop(1);
+        if (key == normUrl)            // 修复：使用已修剪的key进行比较
+            return iter.base().value();
+    }
+
+    return QString();
+}
+
 DeviceProxyManager::DeviceProxyManager(QObject *parent)
     : QObject(parent), d(new DeviceProxyManagerPrivate(this, parent))
 {

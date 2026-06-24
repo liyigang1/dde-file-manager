@@ -90,6 +90,7 @@ public:
     static bool isSiblingOfRoot(const QVariantMap &devInfo);
     static bool isBuiltInDisk(const QVariantHash &devInfo);
     static bool isBuiltInDisk(const QVariantMap &devInfo);
+    static QString mountPointOfProtocolDevice(const QUrl &url);
 
 private:
     static bool hasMatch(const QString &txt, const QString &rex);

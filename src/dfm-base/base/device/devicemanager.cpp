@@ -769,6 +769,12 @@ void DeviceManager::mountNetworkDeviceAsync(const QString &address, CallbackType
     NetworkUtils::instance()->doAfterCheckNet(host, ports, [=](bool ok) {
         QApplication::restoreOverrideCursor();
         if (ok) {
+            // 使用DeviceProxyManager检查当前的smb或者ftp是否已挂载
+            if (!u.isLocalFile()) {
+                auto mpt = DeviceUtils::mountPointOfProtocolDevice(u);
+                if (!mpt.isEmpty())
+                    return wrappedCb(false, Utils::genOperateErrorInfo(DeviceError::kGIOErrorAlreadyMounted, "GIOErrorAlreadyMounted"), mpt);
+            }
             cacheQueryParams(address);
             DProtocolDevice::mountNetworkDevice(address, func, DeviceManagerPrivate::askForUserChoice,
                                                 wrappedCb, timeout);

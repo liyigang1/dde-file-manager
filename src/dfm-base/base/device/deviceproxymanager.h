@@ -13,6 +13,7 @@
 #define DevProxyMng DFMBASE_NAMESPACE::DeviceProxyManager::instance()
 
 class OrgDeepinFilemanagerServerDeviceManagerInterface;
+class QUrl;
 namespace dfmbase {
 
 class DeviceProxyManagerPrivate;
@@ -56,6 +57,8 @@ public:
     QVariantMap queryDeviceInfoByPath(const QString &path, bool reload = false);
 
     QStringList resolveDeviceNode(const QString &node, const QVariantMap &opt);
+
+    QString mountPointOfProtocolDevice(const QUrl &url);
 
     // device signals
 Q_SIGNALS:
