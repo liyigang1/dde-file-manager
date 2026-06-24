@@ -48,6 +48,7 @@ option(DISABLE_DEBUG_MACRO "Disable Debug Macro" Off)
 if(DISABLE_DEBUG_MACRO)
     add_definitions(-DDFM_DISABLE_DEBUG_MACRO)
 endif()
+option(OPT_ENABLE_BUILD_UT "Build unit tests" ON)
 
 include(GNUInstallDirs)
 
@@ -161,8 +162,10 @@ if (BUILD_DOCS)
 endif ()
 
 # test
-message(STATUS "Enable testing: ${BUILD_TESTING}")
-if(BUILD_TESTING)
-   enable_testing()
-   add_subdirectory(tests)
+if (OPT_ENABLE_BUILD_UT)
+    message(STATUS "Enable testing: ${BUILD_TESTING}")
+    if(BUILD_TESTING)
+        enable_testing()
+        add_subdirectory(tests)
+    endif()
 endif()
