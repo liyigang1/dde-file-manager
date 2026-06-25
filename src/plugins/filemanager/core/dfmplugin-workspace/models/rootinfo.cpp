@@ -413,15 +413,23 @@ void RootInfoWorker::removeChildren(const QSet<QUrl> &urlList)
         if (!child)
             return;
 
+        auto realUrl = child->urlOf(UrlInfoType::kUrl);
+        childIndex = childrenUrlList.indexOf(realUrl);
+
         // 处理各个窗口显示的父目录删除
-        if (child->isDir()) {
+        // 删除事件到达时文件已不存在，fileInfo() 重新查询 isDir 会失败并返回 false，
+        // 因此优先使用已加载子项列表 sourceDataList 中缓存的 SortInfo（其 isDir 在文件
+        // 存在时设置、可靠）；仅在子项尚未加载时才回退到实时查询，避免删除一个正被其它
+        // 窗口打开的目录后，那些窗口收不到 requestCloseTab 而无法自动跳转。
+        bool isDir = (childIndex >= 0 && childIndex < sourceDataList.length())
+                ? sourceDataList.at(childIndex)->isDir()
+                : child->isDir();
+        if (isDir) {
             WatcherCache::instance().removeCacheWatcherByParent(url);
             emit requestCloseTab(url);
         }
 
-        auto realUrl = child->urlOf(UrlInfoType::kUrl);
         removeUrls.append(realUrl);
-        childIndex = childrenUrlList.indexOf(realUrl);
         if (childIndex < 0 || childIndex >= childrenUrlList.length()) {
             removeChildren.append(sortFileInfo(child));
             return;
