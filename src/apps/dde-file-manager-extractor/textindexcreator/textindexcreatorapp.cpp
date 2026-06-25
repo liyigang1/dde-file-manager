@@ -21,7 +21,7 @@ TEXTINDEX_CREATOR_USE_NAMESPACE
 EXTRACTOR_PLUGIN_BEGIN_NAMESPACE
 
 TextIndexCreatorApp::TextIndexCreatorApp(QObject *parent)
-    : QObject(parent), m_pluginLoader(new PluginLoader(this)), m_workerPipe(new TEXTINDEX_CREATOR_IPC_NAMESPACE::WorkerPipe(this)),
+    : QObject(parent), m_pluginLoader(new PluginLoader()), m_workerPipe(new TEXTINDEX_CREATOR_IPC_NAMESPACE::WorkerPipe()),
       m_idleTimer(new QTimer(this)),
       runtime(new IndexRuntime(IndexProfile::content(), this))
 {
