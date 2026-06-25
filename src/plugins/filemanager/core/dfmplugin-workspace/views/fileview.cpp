@@ -924,13 +924,17 @@ void FileView::onSelectAndEdit(const QUrl &url)
 
     WorkspaceHelper::kSelectionAndRenameFile.take(winId);
 
-    const QModelIndex &index = model()->getIndexByUrl(url);
-    if (!index.isValid())
+    if (!model()->getIndexByUrl(url).isValid())
         return;
 
     selectionModel()->clear();
-    selectFiles({ url });
-    edit(index, QAbstractItemView::AllEditTriggers, nullptr);
+    QTimer::singleShot(0, this, [this, url]{
+        const QModelIndex &index = model()->getIndexByUrl(url);
+        if (!index.isValid())
+            return;
+        selectFiles({ url });
+        edit(index, QAbstractItemView::AllEditTriggers, nullptr);
+    });
 }
 
 int FileView::itemCountForRow() const
