@@ -772,9 +772,11 @@ void DeviceManager::mountNetworkDeviceAsync(const QString &address, CallbackType
             // 使用DeviceProxyManager检查当前的smb或者ftp是否已挂载
             if (!u.isLocalFile()) {
                 auto mpt = DeviceUtils::mountPointOfProtocolDevice(u);
-                if (!mpt.isEmpty())
-                    return wrappedCb(false, Utils::genOperateErrorInfo(DeviceError::kGIOErrorAlreadyMounted, "GIOErrorAlreadyMounted"), mpt);
-            }
+                if (!mpt.isEmpty()) {
+                    if (mpt != QDir::separator() && mpt.endsWith(QDir::separator()))
+                        mpt.chop(1);
+                    return wrappedCb(false, Utils::genOperateErrorInfo(DeviceError::kGIOErrorAlreadyMounted, "GIOErrorAlreadyMounted"), mpt);}
+                }
             cacheQueryParams(address);
             DProtocolDevice::mountNetworkDevice(address, func, DeviceManagerPrivate::askForUserChoice,
                                                 wrappedCb, timeout);
