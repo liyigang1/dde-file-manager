@@ -240,7 +240,7 @@ QString DeviceProxyManager::mountPointOfProtocolDevice(const QUrl &url)
             continue;
         if (key.endsWith("/"))
             key.chop(1);
-        if (key == normUrl)            // 修复：使用已修剪的key进行比较
+        if (key == normUrl || QUrl::fromPercentEncoding(key.toUtf8()) == normUrl || key == QUrl::fromPercentEncoding(normUrl.toUtf8()))            // 修复：使用已修剪的key进行比较
             return iter.base().value();
     }
 

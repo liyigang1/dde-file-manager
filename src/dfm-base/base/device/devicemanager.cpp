@@ -775,8 +775,9 @@ void DeviceManager::mountNetworkDeviceAsync(const QString &address, CallbackType
                 if (!mpt.isEmpty()) {
                     if (mpt != QDir::separator() && mpt.endsWith(QDir::separator()))
                         mpt.chop(1);
-                    return wrappedCb(false, Utils::genOperateErrorInfo(DeviceError::kGIOErrorAlreadyMounted, "GIOErrorAlreadyMounted"), mpt);}
+                    return wrappedCb(false, Utils::genOperateErrorInfo(DeviceError::kGIOErrorAlreadyMounted, "GIOErrorAlreadyMounted"), mpt);
                 }
+            }
             cacheQueryParams(address);
             DProtocolDevice::mountNetworkDevice(address, func, DeviceManagerPrivate::askForUserChoice,
                                                 wrappedCb, timeout);
