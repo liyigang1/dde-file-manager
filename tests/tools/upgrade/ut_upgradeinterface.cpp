@@ -15,6 +15,8 @@
 
 #include <gtest/gtest.h>
 
+#include <QFile>
+
 using namespace testing;
 using namespace dfm_upgrade;
 
@@ -22,7 +24,12 @@ class DoUpgradeTest : public Test
 {
 public:
     void SetUp() override {
-        system("touch /var/tmp/dfm-upgraded.lock");
+        {
+            // 创建测试用锁文件，替代 system("touch ...")，脱离 shell
+            QFile lock(QStringLiteral("/var/tmp/dfm-upgraded.lock"));
+            lock.open(QIODevice::WriteOnly);
+            lock.close();
+        }
         stub.set_lamda(&upgradeConfigDir, [](){
             return QString("/var/tmp");
         });
@@ -49,7 +56,8 @@ public:
 
     }
     void TearDown() override {
-        system("rm /var/tmp/dfm-upgraded.lock");
+        // 删除测试用锁文件，替代 system("rm ...")，脱离 shell
+        QFile::remove(QStringLiteral("/var/tmp/dfm-upgraded.lock"));
         stub.clear();
     }
 

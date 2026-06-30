@@ -141,20 +141,3 @@ TEST(UT_InterfaceActiveVault, getRootPassword)
 
     EXPECT_TRUE(isOk);
 }
-
-TEST(UT_InterfaceActiveVault, executionShellCommand)
-{
-    bool isOk { false };
-
-    stub_ext::StubExt stub;
-    stub.set_lamda(&OperatorCenter::executionShellCommand, [ &isOk ]{
-        isOk = true;
-        return 0;
-    });
-
-    InterfaceActiveVault inter;
-    QStringList output;
-    inter.executionShellCommand("UT_TEST", output);
-
-    EXPECT_TRUE(isOk);
-}

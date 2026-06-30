@@ -8,6 +8,8 @@
 
 #include <libcryptsetup.h>
 
+#include <QFile>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -468,14 +470,24 @@ int PasswordManager::generateSecureRecoveryKey(char *output, size_t outputSize)
 
 int PasswordManager::createPasswordContainerFile(const char *path)
 {
-    QString command = QString("dd if=/dev/zero of=%1 bs=1M count=16 2>/dev/null").arg(path);
-
-    int result = system(command.toStdString().c_str());
-    if (result != 0) {
-        fmCritical() << "Vault PasswordManager: Failed to create password container file";
+    if (!path) {
+        fmCritical() << "Vault PasswordManager: container file path cannot be null";
         return -1;
     }
 
+    QFile file(QString::fromUtf8(path));
+    if (!file.open(QIODevice::ReadWrite)) {
+        fmCritical() << "Vault PasswordManager: failed to open container file:" << file.errorString();
+        return -1;
+    }
+
+    constexpr qint64 kContainerSize = 16 * 1024 * 1024;   // 16 MiB
+    if (!file.resize(kContainerSize)) {
+        fmCritical() << "Vault PasswordManager: failed to resize container file:" << file.errorString();
+        return -1;
+    }
+
+    file.close();
     return 0;
 }
 

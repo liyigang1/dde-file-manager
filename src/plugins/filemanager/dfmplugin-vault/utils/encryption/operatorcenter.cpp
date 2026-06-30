@@ -685,45 +685,6 @@ bool OperatorCenter::getRootPassword()
     return true;
 }
 
-int OperatorCenter::executionShellCommand(const QString &strCmd, QStringList &lstShellOutput)
-{
-    FILE *fp;
-
-    std::string sCmd = strCmd.toStdString();
-    const char *cmd = sCmd.c_str();
-
-    // 命令为空
-    if (strCmd.isEmpty()) {
-        fmCritical() << "Vault: the shell cmd is empty!";
-        return -1;
-    }
-
-    if ((fp = popen(cmd, "r")) == nullptr) {
-        perror("popen");
-        fmCritical() << QString("Vault Error: popen error: %s").arg(strerror(errno));
-        return -1;
-    } else {
-        char buf[kBuffterMaxLine] = { '\0' };
-        while (fgets(buf, sizeof(buf), fp)) {   // 获得每行输出
-            QString strLineOutput(buf);
-            if (strLineOutput.endsWith('\n'))
-                strLineOutput.chop(1);
-            lstShellOutput.push_back(strLineOutput);
-        }
-
-        int res;
-        if ((res = pclose(fp)) == -1) {
-            fmCritical() << "Vault: close popen file pointer fp failed!";
-            return res;
-        } else if (res == 0) {
-            return res;
-        } else {
-            fmCritical() << QString("Vault: popen res is : %1").arg(res);
-            return res;
-        }
-    }
-}
-
 bool OperatorCenter::savePasswordToKeyring(const QString &password)
 {
     GError *error = Q_NULLPTR;

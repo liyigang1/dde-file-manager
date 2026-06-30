@@ -707,19 +707,3 @@ TEST(UT_OperatorCenter, getRootPassword_three)
 
     EXPECT_TRUE(isOk);
 }
-
-TEST(UT_OperatorCenter, executionShellCommand_one)
-{
-    QStringList output;
-    int result = OperatorCenter::getInstance()->executionShellCommand("", output);
-
-    EXPECT_TRUE(result == -1);
-}
-
-TEST(UT_OperatorCenter, executionShellCommand_two)
-{
-    QStringList output;
-    int result = OperatorCenter::getInstance()->executionShellCommand("UT_TEST", output);
-
-    EXPECT_TRUE(result != -1);
-}
