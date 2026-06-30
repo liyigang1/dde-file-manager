@@ -24,10 +24,13 @@
 #include <QTextCodec>
 #include <QProcess>
 #include <QTimer>
-#include <QRegularExpression>
 
 #include <csignal>
+#include <cstdio>
+#include <cstring>
+#include <limits.h>
 #include <malloc.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 Q_LOGGING_CATEGORY(logAppFileManager, "org.deepin.dde.filemanager.filemanager")
@@ -50,7 +53,6 @@ static constexpr char kFmPluginInterface[] { "org.deepin.plugin.filemanager" };
 static constexpr char kCommonPluginInterface[] { "org.deepin.plugin.common" };
 static constexpr char kPluginCore[] { "dfmplugin-core" };
 static constexpr char kLibCore[] { "libdfmplugin-core.so" };
-static constexpr char kScripts[] = ":/scripts/dde-file-manager-check-and-start";
 
 static constexpr int kMemoryThreshold { 80 * 1024 };   // 80MB
 static constexpr int kTimerInterval { 60 * 1000 };   // 1 min
@@ -262,26 +264,54 @@ static void autoReleaseMemory()
     timer.start(kTimerInterval);
 }
 
-static QString startScipts(const QString &appName, const QString &appPid) {
-    QFile file(":/scripts/dde-file-manager-check-and-start");
-    if (!file.open(QFileDevice::OpenModeFlag::ReadOnly))
-        return "";
-    QString scripts;
-    QRegularExpression rg("^ *#");
-    while (!file.atEnd()) {
-        QString line = file.readLine();
-
-        if (line.contains(rg))
-            continue;
-        scripts += line;
+// headless 常驻场景: fork 一个看门狗, 等当前实例退出后重启 -d; 卡死 10s 则强杀。
+// 纯 POSIX, 不经 shell, 无注入面; 目标退出后直接 exec dbus-send(与原脚本 exec 等价)。
+static void startWatchdog(int targetPid, const QString &appPath)
+{
+    pid_t wpid = ::fork();
+    if (wpid < 0) {   // fork 失败 -> 兜底直接重启 -d
+        QProcess::startDetached(appPath, { "-d" });
+        return;
     }
-    file.close();
-    QRegularExpression rgs(" +");
-    scripts.replace(rgs, " ");
-    scripts.replace("app-name", QString(appName));
-    scripts.replace("app-pid", appPid);
-    scripts.replace("wait-counts", "20");
-    return scripts;
+    if (wpid != 0)
+        return;   // 父进程立即返回(随后 ::exit)
+
+    ::setsid();
+    ::signal(SIGTERM, SIG_DFL);   // 解除父进程(SignalHandler/SingleApplication)注册的信号处理
+    ::signal(SIGPIPE, SIG_DFL);
+
+    // 仅当 targetPid 仍以本程序身份存活才算"还在运行"; 比对 /proc/<pid>/exe 杜绝 PID 复用误判
+    char self[PATH_MAX] {};
+    ssize_t sl = ::readlink("/proc/self/exe", self, sizeof(self) - 1);
+    char proc[32] {};
+    snprintf(proc, sizeof(proc), "/proc/%d/exe", targetPid);
+    auto stillAlive = [&] {
+        char cur[PATH_MAX] {};
+        ssize_t n = ::readlink(proc, cur, sizeof(cur) - 1);
+        return sl > 0 && n > 0 && strcmp(self, cur) == 0;
+    };
+
+    for (int i = 0; i < 20 && stillAlive(); ++i)   // 最多 20 * 0.5s ≈ 10s
+        ::usleep(500 * 1000);
+
+    if (stillAlive()) {
+        // 超时仍未退出 -> 强杀卡死的进程(fork 后 Qt 日志不安全, 直写 stderr)
+        char buf[96] {};
+        snprintf(buf, sizeof(buf), "watchdog[%d]: target %d hung, force killing\n",
+                 static_cast<int>(::getpid()), targetPid);
+        ::write(STDERR_FILENO, buf, static_cast<size_t>(strlen(buf)));
+        ::kill(targetPid, SIGKILL);
+        ::_exit(0);
+    }
+
+    // 目标已退出 -> 经 StartManager 拉起 -d(等价原脚本 exec dbus-send)
+    ::execlp("dbus-send", "dbus-send",
+             "--session", "--print-reply",
+             "--dest=com.deepin.SessionManager", "--type=method_call",
+             "/com/deepin/StartManager", "com.deepin.StartManager.RunCommand",
+             "string:dde-file-manager", "array:string:-d",
+             static_cast<char *>(nullptr));
+    ::_exit(127);   // execlp 仅在失败时返回
 }
 
 int main(int argc, char *argv[])
@@ -380,13 +410,8 @@ int main(int argc, char *argv[])
         qCWarning(logAppFileManager) << "break with !SIGTERM! " << " current pid " << a.applicationPid();
 
     if (!sigtermReceived && enableHeadless && !SysInfoUtils::isOpenAsAdmin()) {
-        QString scripts = startScipts(QString(argv[0]), QString::number(a.applicationPid()));
-        qCWarning(logAppFileManager) << " start dde-file-manager -d, scripts = " << scripts;
-        if (scripts.isEmpty()) {
-            QProcess::startDetached(QString(argv[0]), {"-d"});
-        } else {
-            QProcess::startDetached("bash", QStringList() << "-c" << scripts);
-        }
+        // headless 常驻进程场景: 起看门狗在前端实例退出后重新拉起 -d 守护进程
+        startWatchdog(a.applicationPid(), QString(argv[0]));
     }
 
     ::exit(ret);
