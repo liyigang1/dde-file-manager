@@ -36,6 +36,7 @@ public:
     void connectToDBus();
     void connectToAPI();
     void disconnCurrentConnections();
+    void normalizeUrl(QString &url);
 
 private Q_SLOTS:
     void addMounts(const QString &id, const QString &mpt);

@@ -232,15 +232,14 @@ QString DeviceProxyManager::mountPointOfProtocolDevice(const QUrl &url)
     d->initMounts();
     QReadLocker lk(&d->lock);
     auto normUrl = url.toString();
-    if (normUrl.endsWith("/"))
-        normUrl.chop(1);
+    d->normalizeUrl(normUrl);
     for (auto iter = d->allMounts.constKeyValueBegin(); iter != d->allMounts.constKeyValueEnd(); ++iter) {
         auto key = iter.base().key();  // 缓存key，避免重复调用
         if (key.startsWith(kBlockDeviceIdPrefix))
             continue;
-        if (key.endsWith("/"))
-            key.chop(1);
-        if (key == normUrl || QUrl::fromPercentEncoding(key.toUtf8()) == normUrl || key == QUrl::fromPercentEncoding(normUrl.toUtf8()))            // 修复：使用已修剪的key进行比较
+
+        d->normalizeUrl(key);
+        if (key == normUrl)            // 修复：使用已修剪的key进行比较
             return iter.base().value();
     }
 
@@ -452,6 +451,17 @@ void DeviceProxyManagerPrivate::disconnCurrentConnections()
         q->disconnect(connection);
     connections.clear();
     currentConnectionType = kNoneConnection;
+}
+
+void DeviceProxyManagerPrivate::normalizeUrl(QString &url)
+{
+    if (url.endsWith("/"))
+        url.chop(1);
+    // 递归解码多层 percent-encoding，缓存中间结果避免重复调用
+    QString decoded;
+    while (url != (decoded = QUrl::fromPercentEncoding(url.toUtf8()))) {
+        url = decoded;
+    }
 }
 
 void DeviceProxyManagerPrivate::addMounts(const QString &id, const QString &mpt)
