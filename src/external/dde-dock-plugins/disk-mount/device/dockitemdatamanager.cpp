@@ -568,8 +568,16 @@ void DockItemDataManager::onNotifyActionInvoked(uint notificationId, const QStri
 
 void DockItemDataManager::onNotifyClosed(uint notificationId, uint reason)
 {
+    Q_UNUSED(notificationId)
     Q_UNUSED(reason)
-    m_notificationToDevice.remove(notificationId);
+    // Do NOT remove the notification-to-device mapping here. After the popup
+    // closes, the deepin notification center still keeps the notification entry,
+    // so the user can still click its action button ("repair" / "ignore") from
+    // the notification center later, which re-fires ActionInvoked with the same
+    // id. Removing the entry here would make onNotifyActionInvoked() drop that
+    // click (its contains() guard fails). Cleanup happens in
+    // onNotifyActionInvoked() (action taken) and onFsErrorCleared() (error
+    // resolved by the system).
 }
 
 void DockItemDataManager::notifyWithActions(const QString &title, const QString &msg,
