@@ -46,7 +46,9 @@ void TaskDialog::addTask(const JobHandlePointer taskHandler)
 
     wid = new TaskWidget(this);
 
-    connect(wid, &TaskWidget::heightChanged, this, &TaskDialog::adjustSize, Qt::QueuedConnection);
+    // setItemWidget 后 QListWidget 内部布局尚未完全 resolve,从 QueuedConnection 改为 DirectConnection，确保 adjustSize 在 onShowErrors()
+    // 的布局变更后立即执行
+    connect(wid, &TaskWidget::heightChanged, this, &TaskDialog::adjustSize, Qt::DirectConnection);
     connect(this, &TaskDialog::closed, wid, &TaskWidget::parentClose, Qt::QueuedConnection);
     taskHandler->connect(taskHandler.get(), &AbstractJobHandler::requestRemoveTaskWidget, this, &TaskDialog::removeTask);
 
