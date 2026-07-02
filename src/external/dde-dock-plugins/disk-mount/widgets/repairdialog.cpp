@@ -186,37 +186,42 @@ void RepairDialog::initFailedUI()
     setIcon(QIcon::fromTheme("dde-file-manager"));
     setTitle(tr("Repair Failed"));
 
-    // 失败窗口固定大小，增加宽度以容纳更多内容
-    setFixedSize(400, 280);
+    // 失败窗口固定宽度，高度在函数末尾按内容实际高度计算
+    setFixedWidth(400);
 
     QFrame *mainFrame = new QFrame(this);
     QVBoxLayout *mainLay = new QVBoxLayout(mainFrame);
     mainLay->setAlignment(Qt::AlignCenter);
     mainLay->setContentsMargins(20, 10, 20, 10);
 
-    // 计算文本宽度（预留边距）
-    int maxTextWidth = 350;
+    const int maxTextWidth = 350;
 
-    // 失败原因描述 - 分三行显示，允许换行
     QVBoxLayout *descLayout = new QVBoxLayout();
     descLayout->setAlignment(Qt::AlignCenter);
     descLayout->setSpacing(6);
 
-    auto addDescLine = [mainFrame, maxTextWidth](QVBoxLayout *layout, const QString &text) {
-        DLabel *label = new DLabel(text, mainFrame);
-        label->setAlignment(Qt::AlignCenter);
-        // 允许自动换行
-        label->setWordWrap(true);
-        // 设置固定宽度以便自动计算高度
-        label->setMaximumWidth(maxTextWidth);
-        label->setMinimumWidth(maxTextWidth);
+    // 累计内容区实际高度（按当前字号、按 wordWrap 后真实行数计算）
+    int contentHeight = 0;
+    const QFontMetrics fmDesc(font());
+    const auto textFlags = Qt::AlignCenter | Qt::TextWordWrap;
 
-        layout->addWidget(label);
+    const QStringList descTexts = {
+        tr("The device may have deep format corruption or physical aging."),
+        tr("It is recommended to stop writing new files."),
+        tr("Please try using professional data recovery software or seek manual assistance.")
     };
 
-    addDescLine(descLayout, tr("The device may have deep format corruption or physical aging."));
-    addDescLine(descLayout, tr("It is recommended to stop writing new files."));
-    addDescLine(descLayout, tr("Please try using professional data recovery software or seek manual assistance."));
+    for (const QString &text : descTexts) {
+        DLabel *label = new DLabel(text, mainFrame);
+        label->setAlignment(Qt::AlignCenter);
+        label->setWordWrap(true);
+        label->setMaximumWidth(maxTextWidth);
+        label->setMinimumWidth(maxTextWidth);
+        descLayout->addWidget(label);
+
+        contentHeight += fmDesc.boundingRect(QRect(0, 0, maxTextWidth, 0), textFlags, text).height();
+    }
+    contentHeight += descLayout->spacing() * (descTexts.size() - 1);
 
     mainLay->addLayout(descLayout);
 
@@ -224,10 +229,8 @@ void RepairDialog::initFailedUI()
     if (!m_errorCode.isEmpty()) {
         mainLay->addSpacing(8);
 
-        // 错误码内容 - 最多两行，超长时缩略
         DLabel *errorCodeLabel = new DLabel(mainFrame);
         errorCodeLabel->setAlignment(Qt::AlignCenter);
-        // 允许自动换行
         errorCodeLabel->setWordWrap(true);
         errorCodeLabel->setMaximumWidth(maxTextWidth);
 
@@ -241,12 +244,12 @@ void RepairDialog::initFailedUI()
         QString displayText = tr("Failure reason: %1").arg(m_errorCode);
 
         // 计算两行最大宽度
-        QFontMetrics fm(errorCodeFont);
+        QFontMetrics fmErr(errorCodeFont);
         int maxTwoLineWidth = maxTextWidth * 2 - 100;
 
         // 如果超过两行宽度，截断并加省略号
-        if (fm.horizontalAdvance(displayText) > maxTwoLineWidth) {
-            QString elided = fm.elidedText(displayText, Qt::ElideRight, maxTwoLineWidth);
+        if (fmErr.horizontalAdvance(displayText) > maxTwoLineWidth) {
+            QString elided = fmErr.elidedText(displayText, Qt::ElideRight, maxTwoLineWidth);
             errorCodeLabel->setText(elided);
         } else {
             errorCodeLabel->setText(displayText);
@@ -256,6 +259,10 @@ void RepairDialog::initFailedUI()
         errorCodeLabel->setToolTip(m_errorCode);
 
         mainLay->addWidget(errorCodeLabel);
+
+        contentHeight += 8;  // 与描述区之间的 spacing
+        contentHeight += fmErr.boundingRect(QRect(0, 0, maxTextWidth, 0), textFlags,
+                                            errorCodeLabel->text()).height();
     }
 
     mainLay->addStretch();
@@ -267,6 +274,12 @@ void RepairDialog::initFailedUI()
 
     setCloseButtonVisible(true);
     setOnButtonClickedClose(true);
+
+    // 按内容高度反推窗口高度：内容高 + 内容区上下边距 + DDialog 标题区与按钮区占位
+    const int kDialogContentMargin = 10 * 2;       // mainLay 上下边距
+    const int kDialogChromeHeight = 150;           // 图标/标题区 + 按钮区经验高度
+    const int windowHeight = contentHeight + kDialogContentMargin + kDialogChromeHeight;
+    setFixedHeight(qMax(windowHeight, 280));       // 不小于原有最小高度
 }
 
 void RepairDialog::startSimulatedProgress()
