@@ -149,7 +149,7 @@ void Search::regSearchSettingConfig()
         []() {
             return DConfigManager::instance()->value(DConfig::kSearchCfgPath,
                                                      DConfig::kEnableFullTextSearch,
-                                                     true);
+                                                     false);
         },
         [](const QVariant &val) {
             DConfigManager::instance()->setValue(DConfig::kSearchCfgPath,
