@@ -184,7 +184,7 @@ bool TagManager::fileDropHandle(const QList<QUrl> &fromUrls, const QUrl &toUrl)
     if (toUrl.scheme() == scheme()) {
         QList<QUrl> canTagFiles;
         for (const auto &url : fromUrls) {
-            if (canTagFile(url.toString()))
+            if (canTagFile(url))
                 canTagFiles << url;
         }
 
