@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022 - 2023 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2022 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -376,8 +376,10 @@ QString ComputerInfoThread::systemType() const
 
 QString ComputerInfoThread::cpuInfo() const
 {
-    if (DSysInfo::cpuModelName().contains("Hz"))
+    if (DSysInfo::cpuModelName().contains("Hz")) {
+        fmDebug() << "CPU info from DSysInfo::cpuModelName()";
         return DSysInfo::cpuModelName();
+    }
 
     fmInfo("Start call Dbus %s...", SYSTEM_INFO_SERVICE);
     QDBusInterface interface(SYSTEM_INFO_SERVICE,
@@ -391,11 +393,13 @@ QString ComputerInfoThread::cpuInfo() const
 
     QDBusMessage msgCpuInfo = interface.call("Get", SYSTEM_INFO_SERVICE, "Processor");
     QList<QVariant> argsCpuInfo = msgCpuInfo.arguments();
-    QString processor { "Unkonw" };
+    QString processor { "Unknown" };
     if (argsCpuInfo.count() > 0)
         processor = argsCpuInfo.at(0).value<QDBusVariant>().variant().toString();
-    if (processor.contains("Hz"))
+    if (processor.contains("Hz")) {
+        fmDebug() << "CPU info from property of Processor";
         return processor;
+    }
 
     QString showFrequency { "CPUMaxMHz" };
     double cpuShowMhz { 0 };
@@ -404,8 +408,10 @@ QString ComputerInfoThread::cpuInfo() const
     if (argsShowFrequency.count() > 0)
         cpuShowMhz = argsShowFrequency.at(0).value<QDBusVariant>().variant().toDouble();
     if (DSysInfo::cpuModelName().isEmpty()) {
+        fmDebug() << "CPU info from Processor and CPUMaxMHz";
         return QString("%1 @ %2GHz").arg(processor).arg(cpuShowMhz / 1000);
     } else {
+        fmDebug() << "CPU info from DSysInfo::cpuModelName() and CPUMaxMHz";
         return QString("%1 @ %2GHz").arg(DSysInfo::cpuModelName()).arg(cpuShowMhz / 1000);
     }
 }
