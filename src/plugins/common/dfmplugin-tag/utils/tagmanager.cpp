@@ -101,6 +101,8 @@ bool TagManager::canTagFile(const QUrl &url) const
 
     if (!localUrl.isEmpty() && localUrl.scheme() == Global::Scheme::kFile) {
         auto info = InfoFactory::create<FileInfo>(localUrl);
+        if (info && !info->exists())
+            return false;
         return localFileCanTagFilter(info);
     }
 

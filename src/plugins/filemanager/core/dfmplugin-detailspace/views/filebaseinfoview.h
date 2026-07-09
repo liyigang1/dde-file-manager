@@ -32,6 +32,7 @@ private:
     void imageExtenInfoReceiver(const QStringList &properties);
     void videoExtenInfoReceiver(const QStringList &properties);
     void audioExtenInfoReceiver(const QStringList &properties);
+    void fillNonExistentFileInfo();
 
 signals:
     void sigImageExtenInfo(const QStringList &properties);

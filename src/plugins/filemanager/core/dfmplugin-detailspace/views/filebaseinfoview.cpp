@@ -185,6 +185,11 @@ void FileBaseInfoView::basicFill(const QUrl &url)
     if (info.isNull())
         return;
 
+    if (!info->exists()) {
+        fillNonExistentFileInfo();
+        return;
+    }
+
     if (fileName && fileName->RightValue().isEmpty())
         fileName->setRightValue(info->displayOf(DisPlayInfoType::kFileDisplayName), Qt::ElideMiddle, Qt::AlignLeft, true);
 
@@ -280,6 +285,25 @@ void FileBaseInfoView::audioExtenInfoReceiver(const QStringList &properties)
 {
     const QStringList pr = properties;
     emit sigAudioExtenInfo(pr);
+}
+
+void FileBaseInfoView::fillNonExistentFileInfo()
+{
+    if (fileName)
+        fileName->setRightValue(tr("unknown"));
+    if (fileSize)
+        fileSize->setRightValue(tr("unknown"));
+    // fileViewSize 和 fileDuration 仅对媒体文件有意义，对不存在的文件直接隐藏
+    if (fileViewSize)
+        fileViewSize->setVisible(false);
+    if (fileDuration)
+        fileDuration->setVisible(false);
+    if (fileType)
+        fileType->setRightValue(tr("unknown"));
+    if (fileInterviewTime)
+        fileInterviewTime->setRightValue(tr("unknown"));
+    if (fileChangeTime)
+        fileChangeTime->setRightValue(tr("unknown"));
 }
 
 void FileBaseInfoView::slotImageExtenInfo(const QStringList &properties)
