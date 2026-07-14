@@ -134,7 +134,7 @@ TEST(AdvanceSearchBarPrivateTest, ut_refreshOptions_3)
 TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_1)
 {
     AdvanceSearchBar bar;
-    EXPECT_TRUE(bar.d->shouldVisiableByFilterRule(nullptr, QVariant()));
+    EXPECT_TRUE(bar.d->shouldVisibleByFilterRule(nullptr, QVariant()));
 
     QMap<int, QVariant> formData;
     auto searchUrl = SearchHelper::fromSearchFile(QUrl::fromLocalFile("/home"), "test", "123");
@@ -145,10 +145,10 @@ TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_1)
     formData[AdvanceSearchBarPrivate::kAccessDateRange] = bar.d->asbCombos[AdvanceSearchBarPrivate::kAccessDateRange]->currentData();
     formData[AdvanceSearchBarPrivate::kCreateDateRange] = bar.d->asbCombos[AdvanceSearchBarPrivate::kCreateDateRange]->currentData();
     formData[AdvanceSearchBarPrivate::kCurrentUrl] = searchUrl;
-    EXPECT_TRUE(bar.d->shouldVisiableByFilterRule(nullptr, QVariant::fromValue(formData)));
+    EXPECT_TRUE(bar.d->shouldVisibleByFilterRule(nullptr, QVariant::fromValue(formData)));
 
     formData[AdvanceSearchBarPrivate::kSearchRange] = false;
-    EXPECT_FALSE(bar.d->shouldVisiableByFilterRule(nullptr, QVariant::fromValue(formData)));
+    EXPECT_FALSE(bar.d->shouldVisibleByFilterRule(nullptr, QVariant::fromValue(formData)));
 }
 
 TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_2)
@@ -176,7 +176,7 @@ TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_2)
     formData[AdvanceSearchBarPrivate::kCurrentUrl] = searchUrl;
 
     SyncFileInfo info(QUrl::fromLocalFile("/home/test/test"));
-    EXPECT_FALSE(bar.d->shouldVisiableByFilterRule(&info, QVariant::fromValue(formData)));
+    EXPECT_FALSE(bar.d->shouldVisibleByFilterRule(&info, QVariant::fromValue(formData)));
 }
 
 TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_3)
@@ -202,7 +202,7 @@ TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_3)
     formData[AdvanceSearchBarPrivate::kCurrentUrl] = QUrl();
 
     SyncFileInfo info(QUrl::fromLocalFile("/home/test/test"));
-    EXPECT_FALSE(bar.d->shouldVisiableByFilterRule(&info, QVariant::fromValue(formData)));
+    EXPECT_FALSE(bar.d->shouldVisibleByFilterRule(&info, QVariant::fromValue(formData)));
 }
 
 TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_4)
@@ -229,7 +229,7 @@ TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_4)
     formData[AdvanceSearchBarPrivate::kCurrentUrl] = QUrl();
 
     SyncFileInfo info(QUrl::fromLocalFile("/home/test/test"));
-    EXPECT_FALSE(bar.d->shouldVisiableByFilterRule(&info, QVariant::fromValue(formData)));
+    EXPECT_FALSE(bar.d->shouldVisibleByFilterRule(&info, QVariant::fromValue(formData)));
 }
 
 TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_5)
@@ -260,7 +260,7 @@ TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_5)
     formData[AdvanceSearchBarPrivate::kCurrentUrl] = QUrl();
 
     SyncFileInfo info(QUrl::fromLocalFile("/home/test/test"));
-    EXPECT_FALSE(bar.d->shouldVisiableByFilterRule(&info, QVariant::fromValue(formData)));
+    EXPECT_FALSE(bar.d->shouldVisibleByFilterRule(&info, QVariant::fromValue(formData)));
 }
 
 TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_6)
@@ -292,7 +292,7 @@ TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_6)
     formData[AdvanceSearchBarPrivate::kCurrentUrl] = QUrl();
 
     SyncFileInfo info(QUrl::fromLocalFile("/home/test/test"));
-    EXPECT_FALSE(bar.d->shouldVisiableByFilterRule(&info, QVariant::fromValue(formData)));
+    EXPECT_FALSE(bar.d->shouldVisibleByFilterRule(&info, QVariant::fromValue(formData)));
 }
 
 TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_7)
@@ -325,7 +325,7 @@ TEST(AdvanceSearchBarPrivateTest, ut_shouldVisiableByFilterRule_7)
     formData[AdvanceSearchBarPrivate::kCurrentUrl] = QUrl();
 
     SyncFileInfo info(QUrl::fromLocalFile("/home/test/test"));
-    EXPECT_FALSE(bar.d->shouldVisiableByFilterRule(&info, QVariant::fromValue(formData)));
+    EXPECT_FALSE(bar.d->shouldVisibleByFilterRule(&info, QVariant::fromValue(formData)));
 }
 
 TEST(AdvanceSearchBarPrivateTest, ut_parseFilterData_1)

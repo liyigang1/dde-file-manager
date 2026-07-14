@@ -70,7 +70,7 @@ public:
     bool contains(const QUrl &url);
     void saveOptions(QMap<int, QVariant> &options);
 
-    static bool shouldVisiableByFilterRule(DFMBASE_NAMESPACE::FileInfo *info, QVariant data);
+    static bool shouldVisibleByFilterRule(DFMBASE_NAMESPACE::FileInfo *info, QVariant data);
     static FileFilter parseFilterData(const QMap<int, QVariant> &data);
 
 public Q_SLOTS:

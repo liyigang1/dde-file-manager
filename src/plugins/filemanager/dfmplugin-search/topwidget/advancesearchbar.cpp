@@ -306,7 +306,7 @@ void AdvanceSearchBarPrivate::updateBackgroundColor()
     q->setPalette(palette);
 }
 
-bool AdvanceSearchBarPrivate::shouldVisiableByFilterRule(FileInfo *info, QVariant data)
+bool AdvanceSearchBarPrivate::shouldVisibleByFilterRule(FileInfo *info, QVariant data)
 {
     if (!data.isValid())
         return true;
@@ -343,6 +343,9 @@ bool AdvanceSearchBarPrivate::shouldVisiableByFilterRule(FileInfo *info, QVarian
     }
 
     if (filter.comboValid[kFileType]) {
+        // 目录没有 MIME 类型，不应参与文件类型过滤，直接排除
+        if (info->isAttributes(OptInfoType::kIsDir))
+            return false;
         QString fileTypeStr = info->displayOf(DisPlayInfoType::kMimeTypeDisplayName);
         if (!fileTypeStr.startsWith(filter.typeString))
             return false;
@@ -506,7 +509,7 @@ void AdvanceSearchBar::onOptionChanged()
     auto winId = FMWindowsIns.findWindowId(this);
     dpfSlotChannel->push("dfmplugin_workspace", "slot_Model_SetCustomFilterData", winId, d->currentSearchUrl, QVariant::fromValue(formData));
 
-    FilterCallback callback { AdvanceSearchBarPrivate::shouldVisiableByFilterRule };
+    FilterCallback callback { AdvanceSearchBarPrivate::shouldVisibleByFilterRule };
     dpfSlotChannel->push("dfmplugin_workspace", "slot_Model_SetCustomFilterCallback", winId, d->currentSearchUrl, QVariant::fromValue(callback));
 }
 
