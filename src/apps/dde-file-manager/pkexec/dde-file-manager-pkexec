@@ -33,7 +33,7 @@ function run_app() {
         echo "runner uid: $uid"
         export XDG_RUNTIME_DIR=/run/user/$uid
         export WAYLAND_DISPLAY=wayland-0
-        export DISPLAY=:0
+        export DISPLAY=${DISPLAY:-:0}
         export QT_WAYLAND_SHELL_INTEGRATION=kwayland-shell
         export XDG_SESSION_TYPE=wayland
         export QT_QPA_PLATFORM=
