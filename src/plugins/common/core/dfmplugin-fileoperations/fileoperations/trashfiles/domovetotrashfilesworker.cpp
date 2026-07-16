@@ -74,6 +74,9 @@ bool DoMoveToTrashFilesWorker::doMoveToTrash()
 {
     bool result = false;
     DFMBASE_NAMESPACE::LocalFileHandler fileHandler;
+    if (sourceUrls.isEmpty())
+        return true;
+    trashRootDir = TrashHelperUtil::findTrashRootDir(sourceUrls.first());
     // 总大小使用源文件个数
     for (const auto &url : sourceUrls) {
         QUrl urlSource = url;
@@ -107,17 +110,6 @@ bool DoMoveToTrashFilesWorker::doMoveToTrash()
             return false;
         }
 
-        const auto &fileInfo = InfoFactory::create<FileInfo>(urlSource, Global::CreateFileInfoType::kCreateFileInfoSync);
-        if (!fileInfo) {
-            // pause and emit error msg
-            if (AbstractJobHandler::SupportAction::kSkipAction != doHandleErrorAndWait(urlSource, targetUrl, AbstractJobHandler::JobErrorType::kProrogramError)) {
-                return false;
-            } else {
-                completeFilesCount++;
-                continue;
-            }
-        }
-
         emitCurrentTaskNotify(urlSource, targetUrl);
 
         AbstractJobHandler::SupportAction action = AbstractJobHandler::SupportAction::kNoAction;
@@ -131,9 +123,6 @@ bool DoMoveToTrashFilesWorker::doMoveToTrash()
                 completeTargetFiles.append(trashUrl);
                 emitProgressChangedNotify(completeFilesCount);
                 completeSourceFiles.append(urlSource);
-                auto targetTash = trashTargetUrl(trashUrl);
-                if (targetTash.isValid())
-                    emit fileRenamed(urlSource, targetTash);
                 continue;
             } else {
                 // pause and emit error msg
@@ -163,7 +152,56 @@ bool DoMoveToTrashFilesWorker::doMoveToTrash()
 
         return false;
     }
+
+    batchResolveAndEmitTrashUrls();
+
     return true;
+}
+
+void DoMoveToTrashFilesWorker::batchResolveAndEmitTrashUrls()
+{
+    QMap<QUrl, QSharedPointer<TrashHelper::DeleteTimeInfo>> allDeleteInfos;
+
+    for (const auto &trashUrl : completeTargetFiles) {
+        if (trashUrl.scheme() != dfmbase::Global::Scheme::kFile)
+            continue;
+
+        auto userInfo = trashUrl.userInfo();
+        QStringList deleteInfo = userInfo.split("-");
+        if (deleteInfo.length() != 2)
+            continue;
+
+        QUrl fileUrl = trashUrl;
+        fileUrl.setUserInfo("");
+
+        QSharedPointer<TrashHelper::DeleteTimeInfo> info(new TrashHelper::DeleteTimeInfo);
+        info->startTime = deleteInfo.first().toInt();
+        info->endTime = deleteInfo.at(1).toInt();
+        allDeleteInfos.insert(fileUrl, info);
+    }
+
+    if (allDeleteInfos.isEmpty())
+        return;
+
+    QMap<QUrl, QUrl> resolvedMap = TrashHelperUtil::resolveTrashUrls(allDeleteInfos, trashRootDir);
+
+    for (int i = 0; i < completeTargetFiles.size(); ++i) {
+        const QUrl &currentUrl = completeTargetFiles[i];
+        if (currentUrl.scheme() != dfmbase::Global::Scheme::kFile)
+            continue;
+
+        QUrl fileUrl = currentUrl;
+        fileUrl.setUserInfo("");
+        auto resolvedIt = resolvedMap.constFind(fileUrl);
+        if (resolvedIt != resolvedMap.constEnd() && resolvedIt.value().isValid()) {
+            completeTargetFiles[i] = resolvedIt.value();
+        } else {
+            qWarning() << "batchResolveAndEmitTrashUrls: failed to resolve trash URL for"
+                       << fileUrl.toLocalFile() << ", fallback to target URL";
+        }
+
+        emit fileRenamed(fileUrl, completeTargetFiles[i]);
+    }
 }
 
 /*!
@@ -194,41 +232,6 @@ bool DoMoveToTrashFilesWorker::isCanMoveToTrash(const QUrl &url, bool *result)
     }
 
     return true;
-}
-
-QUrl DoMoveToTrashFilesWorker::trashTargetUrl(const QUrl &url)
-{
-    auto fileUrl = url;
-    if (!url.isValid() || url.scheme() != dfmbase::Global::Scheme::kFile)
-        return QUrl();
-
-    QMap<QUrl, QSharedPointer<TrashHelper::DeleteTimeInfo>> targetUrls;
-    QList<QUrl> fileUrls;
-    QStringList deleteInfo;
-    auto userInfo = url.userInfo();
-    deleteInfo = userInfo.split("-");
-    // 错误处理
-    if (deleteInfo.length() != 2)
-        return QUrl();
-
-    if (isStopped())
-        return QUrl();
-
-    QSharedPointer<TrashHelper::DeleteTimeInfo> info(new TrashHelper::DeleteTimeInfo);
-    info->startTime = deleteInfo.first().toInt();
-    info->endTime = deleteInfo.at(1).toInt();
-    fileUrl.setUserInfo("");
-    targetUrls.insert(fileUrl, info);
-
-    QString errorMsg;
-    TrashHelper trashHelper;
-    trashHelper.setDeleteInfos(targetUrls);
-    if (!trashHelper.getTrashUrls(&fileUrls, &errorMsg))
-        return QUrl();
-    if (fileUrls.length() <= 0)
-        return QUrl();
-
-    return fileUrls.first();
 }
 
 // 这个是file的插件，那么所有的文件都是file的scheme，都是本地文件，使用opendir加快文件迭代速度

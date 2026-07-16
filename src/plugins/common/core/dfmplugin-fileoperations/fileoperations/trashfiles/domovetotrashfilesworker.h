@@ -7,6 +7,7 @@
 
 #include "dfmplugin_fileoperations_global.h"
 #include "fileoperations/fileoperationutils/fileoperatebaseworker.h"
+#include "fileoperations/fileoperationutils/trashhelperutil.h"
 
 #include <dfm-base/interfaces/abstractjobhandler.h>
 #include <dfm-base/interfaces/fileinfo.h>
@@ -36,8 +37,8 @@ protected:
 protected:
     bool doMoveToTrash();
     bool isCanMoveToTrash(const QUrl &url, bool *result);
-    QUrl trashTargetUrl(const QUrl &url);
     void deleteFiles(const QUrl &url, DFMBASE_NAMESPACE::LocalFileHandler *handler);
+    void batchResolveAndEmitTrashUrls();
 
 private:
     FileInfoPointer targetFileInfo { nullptr };   // target file information
@@ -46,6 +47,7 @@ private:
     QString trashLocalDir;   // the trash file locak dir
     QSharedPointer<StorageInfo> trashStorageInfo { nullptr };   // target file's device infor
     QMap<QString, QString> fstabMap;
+    QString trashRootDir;
 };
 DPFILEOPERATIONS_END_NAMESPACE
 
