@@ -65,14 +65,26 @@ void ImageView::setFile(const QString &fileName, const QByteArray &format)
 
     QImageReader reader(fileName, format);
     sourceImageSize = reader.size();
-    if (!sourceImageSize.isValid()) {
-        setPixmap(QPixmap());
-        return;
+
+    // 高效路径：size 探测成功（png/jpeg 等），fromImageReader 直接读入 pixmap，省一次 QImage→QPixmap 转换
+    // 回退路径：tga/icns 等插件未实现尺寸探测接口，size() 返回 (-1,-1)，需实际读取以获取真实尺寸
+    QPixmap pixmap;
+    if (sourceImageSize.isValid()) {
+        pixmap = QPixmap::fromImageReader(&reader);
+    } else {
+        QImage image = reader.read();
+        if (image.isNull()) {
+            setPixmap(QPixmap());
+            return;
+        }
+        sourceImageSize = image.size();
+        pixmap = QPixmap::fromImage(image);
     }
+
+    // 屏幕可用区按 0.7 比例计算显示尺寸，缩放并渲染
     QSize showSize = QSize(qMin(static_cast<int>(dsize.width() * 0.7), sourceImageSize.width()),
                            qMin(static_cast<int>(dsize.height() * 0.7), sourceImageSize.height()));
-    QPixmap pixmap = QPixmap::fromImageReader(&reader).scaled(showSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    setPixmap(pixmap);
+    setPixmap(pixmap.scaled(showSize, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 }
 
 QSize ImageView::sourceSize() const
