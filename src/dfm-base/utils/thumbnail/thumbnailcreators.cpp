@@ -235,29 +235,39 @@ QImage ThumbnailCreators::imageThumbnailCreator(const FileInfoPointer &info, Thu
     if (stoped && (*stoped).load(std::memory_order_release))
         return {};
 
+    const QString &defaultMime = DMimeDatabase().mimeTypeForFile(QUrl::fromLocalFile(path)).name();
     const QSize &imageSize = reader.size();
 
     //fix 读取损坏icns文件（可能任意损坏的image类文件也有此情况）在arm平台上会导致递归循环的问题
-    //这里先对损坏文件（imagesize无效）做处理，不再尝试读取其image数据
-    if (!imageSize.isValid()) {
-        qCWarning(logDFMBase) << "thumbnail: fail to read image file attribute data." << info;
-        return {};
+    //fix bug: 部分 image 格式插件（如 tga、icns）不支持仅凭文件头解析 size，
+    //QImageReader::size() 会返回无效值（-1,-1），但 read() 仍可正常出图。
+    //当 size() 可获取时，使用 setScaledSize 进行高效预缩放后再 read，避免一次性把整张大图读进内存；
+    //size() 不可用时先读取图像数据，再按实际尺寸后缩放。
+    //两种情况下 read() 失败都表示真正的损坏文件，返回空以触发默认 creator 回退。
+    if (imageSize.isValid()) {
+        if (imageSize.width() > size || imageSize.height() > size || defaultMime == DFMGLOBAL_NAMESPACE::Mime::kTypeImageSvgXml)
+            reader.setScaledSize(reader.size().scaled(size, size, Qt::KeepAspectRatio));
     }
-
-    const QString &defaultMime = DMimeDatabase().mimeTypeForFile(QUrl::fromLocalFile(path)).name();
-    if (imageSize.width() > size || imageSize.height() > size || defaultMime == DFMGLOBAL_NAMESPACE::Mime::kTypeImageSvgXml)
-        reader.setScaledSize(reader.size().scaled(size, size, Qt::KeepAspectRatio));
 
     if (stoped && (*stoped).load(std::memory_order_release))
         return {};
+
     reader.setAutoTransform(true);
     QImage image;
     if (!reader.read(&image)) {
         qCWarning(logDFMBase) << "thumbnail: read failed."
                    << reader.errorString()
                    << path;
-        return image;
+        return {};
     }
+
+    if (image.isNull())
+        return image;
+
+    // size() 不可用时，使用读到的实际图像尺寸进行后缩放
+    if (!imageSize.isValid()
+        && (image.width() > size || image.height() > size || defaultMime == DFMGLOBAL_NAMESPACE::Mime::kTypeImageSvgXml))
+        image = image.scaled({ size, size }, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 
     return image;
 }
