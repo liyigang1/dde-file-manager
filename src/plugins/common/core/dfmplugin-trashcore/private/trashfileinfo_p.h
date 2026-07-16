@@ -9,6 +9,8 @@
 #include "trashfileinfo.h"
 
 #include <dfm-io/dfileinfo.h>
+
+#include <QAtomicInteger>
 USING_IO_NAMESPACE
 namespace dfmplugin_trashcore {
 
@@ -31,11 +33,15 @@ public:
     QDateTime lastModified() const;
     QDateTime deletionTime() const;
     QString symLinkTarget() const;
+    bool initOriginalUrl();
+    QUrl initTrashRootInfo();
 
     QSharedPointer<DFileInfo> dFileInfo { nullptr };
     QSharedPointer<DFileInfo> dAncestorsFileInfo { nullptr };
     QUrl targetUrl;
     QUrl originalUrl;
+    QAtomicInteger<bool> isTrashRoot { false };
+    QAtomicInteger<qint64> deletionEpoch { 0 };
     TrashFileInfo *const q;
 };
 

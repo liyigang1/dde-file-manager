@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2021 - 2023 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2021 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -19,6 +19,13 @@ class QStorageInfo;
 USING_IO_NAMESPACE
 DFMBASE_USE_NAMESPACE
 DPFILEOPERATIONS_BEGIN_NAMESPACE
+
+struct DoRestoreTrashFileResolveResult {
+    QUrl fileUrl;
+    QUrl trashUrl;
+    QString origPath;
+};
+
 class DoRestoreTrashFilesWorker : public FileOperateBaseWorker
 {
     friend class RestoreTrashFiles;
@@ -39,7 +46,7 @@ protected:
     bool doRestoreTrashFiles();
     //check disk space available before do move job
     DFileInfoPointer createParentDir(const QUrl &fromUrl, const DFileInfoPointer &restoreInfo, bool *result);
-    DFileInfoPointer checkRestoreInfo(const QUrl &url);
+    DFileInfoPointer checkRestoreInfo(const QUrl &url, const QString &origPath);
 
 private:
     bool mergeDir(const QUrl &urlSource, const QUrl &urlTarget, dfmio::DFile::CopyFlag flag);

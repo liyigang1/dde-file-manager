@@ -12,6 +12,7 @@
 #include <dfm-base/file/local/desktopfileinfo.h>
 #include <dfm-base/utils/universalutils.h>
 #include <dfm-base/base/standardpaths.h>
+#include <dfm-base/utils/trashhelperutil.h>
 
 #include <dfm-io/denumerator.h>
 
@@ -39,8 +40,7 @@ void TrashFileInfoPrivate::initTargetAsync(int ioPriority, FileInfo::initQuerier
         return;
     }
 
-    const bool urlIsRoot = UniversalUtils::urlEquals(TrashCoreHelper::rootUrl(), q->fileUrl());
-    if (urlIsRoot) {
+    if (isTrashRoot) {
         const QUrl &urlTrashFiles = QUrl::fromLocalFile(
             StandardPaths::location(StandardPaths::kTrashLocalFilesPath));
         auto ancestorInfo = QSharedPointer<DFileInfo>::create(urlTrashFiles);
@@ -109,8 +109,7 @@ QUrl TrashFileInfoPrivate::initTarget()
         targetUrl = dFileInfo->attribute(DFileInfo::AttributeID::kStandardTargetUri).toUrl();
 
     originalUrl = QUrl::fromUserInput(dFileInfo->attribute(DFileInfo::AttributeID::kTrashOrigPath).toString());
-    const bool urlIsRoot = UniversalUtils::urlEquals(TrashCoreHelper::rootUrl(), q->fileUrl());
-    if (!targetUrl.isValid() && !urlIsRoot) {
+    if (!targetUrl.isValid() && !isTrashRoot) {
         QUrl ancestors = q->fileUrl();
         while (TrashCoreHelper::rootUrl().isParentOf(ancestors)) {
             QUrl urlPre = ancestors;
@@ -136,15 +135,8 @@ QUrl TrashFileInfoPrivate::initTarget()
                 return urlReal;
             }
         }
-    } else if (urlIsRoot) {
-        const QUrl &urlTrashFiles = QUrl::fromLocalFile(StandardPaths::location(StandardPaths::kTrashLocalFilesPath));
-        QSharedPointer<DFileInfo> fileinfo { new DFileInfo(urlTrashFiles) };
-        if (fileinfo->initQuerier()) {
-            targetUrl = urlTrashFiles;
-            originalUrl = QUrl();
-            dAncestorsFileInfo = fileinfo;
-            return targetUrl;
-        }
+    } else if (isTrashRoot) {
+        return initTrashRootInfo();
     }
 
     return targetUrl;
@@ -191,6 +183,12 @@ QDateTime TrashFileInfoPrivate::lastRead() const
 
     QDateTime time;
     bool success = false;
+    if (isTrashRoot) {
+        if (dAncestorsFileInfo)
+            time = QDateTime::fromTime_t(static_cast<uint>(dAncestorsFileInfo->attribute(DFileInfo::AttributeID::kTimeAccess, &success).value<uint64_t>()));
+        return time;
+    }
+
     uint64_t data = dFileInfo->attribute(DFileInfo::AttributeID::kTimeAccess, &success).value<uint64_t>();
     if (success) {
         time = QDateTime::fromTime_t(static_cast<uint>(data));
@@ -208,6 +206,12 @@ QDateTime TrashFileInfoPrivate::lastModified() const
 
     QDateTime time;
     bool success = false;
+    if (isTrashRoot) {
+        if (dAncestorsFileInfo)
+            time = QDateTime::fromTime_t(static_cast<uint>(dAncestorsFileInfo->attribute(DFileInfo::AttributeID::kTimeModified, &success).value<uint64_t>()));
+        return time;
+    }
+
     uint64_t data = dFileInfo->attribute(DFileInfo::AttributeID::kTimeModified, &success).value<uint64_t>();
     if (success) {
         time = QDateTime::fromTime_t(static_cast<uint>(data));
@@ -220,8 +224,19 @@ QDateTime TrashFileInfoPrivate::lastModified() const
 
 QDateTime TrashFileInfoPrivate::deletionTime() const
 {
-    if (dAncestorsFileInfo)
-        return QDateTime::fromString(dAncestorsFileInfo->attribute(DFileInfo::AttributeID::kTrashDeletionDate).toString(), Qt::ISODate);
+    if (isTrashRoot) {
+        if (dAncestorsFileInfo)
+            return QDateTime::fromString(dAncestorsFileInfo->attribute(DFileInfo::AttributeID::kTrashDeletionDate).toString(), Qt::ISODate);
+        return QDateTime();
+    }
+
+    if (deletionEpoch > 0)
+        return QDateTime::fromSecsSinceEpoch(deletionEpoch.load());
+
+    // 如果 initOriginalUrl 成功但 deletion 为 0，说明 DeletionDate 缺失
+    // 此时 dFileInfo 未通过 initQuerier() 初始化，直接返回无效时间
+    if (targetUrl.isValid())
+        return QDateTime();
 
     if (!dFileInfo)
         return QDateTime();
@@ -229,17 +244,59 @@ QDateTime TrashFileInfoPrivate::deletionTime() const
     return QDateTime::fromString(dFileInfo->attribute(DFileInfo::AttributeID::kTrashDeletionDate).toString(), Qt::ISODate);
 }
 
+bool TrashFileInfoPrivate::initOriginalUrl()
+{
+    if (!dFileInfo)
+        return false;
+
+    auto trashurl = dFileInfo->uri();
+    if (isTrashRoot)
+        return initTrashRootInfo().isValid();
+
+    if (trashurl.scheme() != "trash")
+        return false;
+
+    auto result = TrashHelperUtil::resolveTrashFile(trashurl);
+    if (!result.fileUrl.isValid())
+        return false;
+    targetUrl = result.fileUrl;
+    originalUrl = QUrl::fromLocalFile(result.origPath);
+    deletionEpoch = result.deletionEpoch;
+    auto proxy = InfoFactory::create<FileInfo>(targetUrl);
+    if (proxy)
+        q->setProxy(proxy);
+    return true;
+}
+
+QUrl TrashFileInfoPrivate::initTrashRootInfo()
+{
+    const QUrl &urlTrashFiles = QUrl::fromLocalFile(StandardPaths::location(StandardPaths::kTrashLocalFilesPath));
+    QSharedPointer<DFileInfo> fileinfo { new DFileInfo(urlTrashFiles) };
+    if (fileinfo->initQuerier()) {
+        targetUrl = urlTrashFiles;
+        originalUrl = QUrl();
+        dAncestorsFileInfo = fileinfo;
+        return targetUrl;
+    }
+    return targetUrl;
+}
+
 TrashFileInfo::TrashFileInfo(const QUrl &url)
     : ProxyFileInfo(url), d(new TrashFileInfoPrivate(this))
 {
     d->dFileInfo.reset(new DFileInfo(url));
-    initQuerier();
+    d->isTrashRoot = FileUtils::isTrashRootFile(url);
+    if (!d->initOriginalUrl())
+        initQuerier();
 }
 
 TrashFileInfo::TrashFileInfo()
     : ProxyFileInfo(FileUtils::trashRootUrl()), d(new TrashFileInfoPrivate(this))
 {
+    d->isTrashRoot = true;
     d->dFileInfo.reset(new DFileInfo(url));
+    if (!d->initOriginalUrl())
+        initQuerier();
 }
 
 TrashFileInfo::~TrashFileInfo()
@@ -262,7 +319,7 @@ bool TrashFileInfo::initQuerier()
         if (proxy)
             setProxy(proxy);
     } else {
-        if (!FileUtils::isTrashRootFile(url))
+        if (!d->isTrashRoot)
             fmWarning() << "create proxy failed, target url is invalid, url: " << url;
         return false;
 
@@ -289,14 +346,16 @@ void TrashFileInfo::initQuerierAsync(int ioPriority, FileInfo::initQuerierAsyncC
 
 bool TrashFileInfo::exists() const
 {
-    if (FileUtils::isTrashRootFile(urlOf(UrlInfoType::kUrl)))
+    if (d->isTrashRoot)
         return true;
+
+    if (d->targetUrl.isValid())
+        return ProxyFileInfo::exists();
 
     if (d->dFileInfo)
         return d->dFileInfo->exists();
 
-    return ProxyFileInfo::exists()
-            || FileUtils::isTrashRootFile(urlOf(UrlInfoType::kUrl));
+    return ProxyFileInfo::exists();
 }
 
 Qt::DropActions TrashFileInfo::supportedOfAttributes(const FileInfo::SupportType type) const
@@ -333,6 +392,9 @@ QString TrashFileInfo::nameOf(const NameInfoType type) const
         return displayOf(DisPlayInfoType::kFileDisplayName);
     }
     case NameInfoType::kMimeTypeName:
+        if (d->targetUrl.isValid())
+            return ProxyFileInfo::nameOf(type);
+
         return d->mimeTypeName();
     default:
         return ProxyFileInfo::nameOf(type);
@@ -354,6 +416,9 @@ QString TrashFileInfo::displayOf(const DisPlayInfoType type) const
                 return dfi.displayOf(DisPlayInfoType::kFileDisplayName);
             }
         }
+
+        if (d->originalUrl.isValid())
+            return d->originalUrl.fileName();
 
         return d->dFileInfo->attribute(DFileInfo::AttributeID::kStandardDisplayName).toString();
     }
@@ -388,22 +453,19 @@ bool TrashFileInfo::canAttributes(const CanableInfoType type) const
 {
     switch (type) {
     case FileCanType::kCanDelete:
-        if (!d->dFileInfo)
+        if (!d->dFileInfo || d->isTrashRoot)
             return false;
+
+        if (d->targetUrl.isValid())
+            return ProxyFileInfo::canAttributes(type);
 
         return d->dFileInfo->attribute(DFileInfo::AttributeID::kAccessCanDelete, nullptr).toBool();
     case FileCanType::kCanTrash:
-        if (!d->dFileInfo)
-            return false;
-
-        return d->dFileInfo->attribute(DFileInfo::AttributeID::kAccessCanTrash, nullptr).toBool();
+        return false;
     case FileCanType::kCanRename:
-        if (!d->dFileInfo)
-            return false;
-
-        return d->dFileInfo->attribute(DFileInfo::AttributeID::kAccessCanRename, nullptr).toBool();
+        return false;
     case FileCanType::kCanDrop:
-        return FileUtils::isTrashRootFile(urlOf(UrlInfoType::kUrl));
+        return d->isTrashRoot;
     case FileCanType::kCanHidden:
         return false;
     case FileCanType::kCanRedirectionFileUrl:
@@ -416,6 +478,9 @@ bool TrashFileInfo::canAttributes(const CanableInfoType type) const
 QFile::Permissions TrashFileInfo::permissions() const
 {
     QFileDevice::Permissions ps;
+
+    if (!d->isTrashRoot && d->targetUrl.isValid())
+        return ProxyFileInfo::permissions();
 
     if (d->dFileInfo) {
         ps = static_cast<QFileDevice::Permissions>(static_cast<uint16_t>(d->dFileInfo->permissions()));
@@ -446,16 +511,12 @@ qint64 TrashFileInfo::size() const
     if (!d->dFileInfo)
         return qint64();
 
-    qint64 size = 0;
-    const QUrl &fileUrl = urlOf(UrlInfoType::kUrl);
-    if (FileUtils::isTrashRootFile(fileUrl)) {
+    if (d->isTrashRoot) {
         auto data = TrashCoreHelper::calculateTrashRoot();
         return data.first;
     }
 
-    bool success = false;
-    size = d->dFileInfo->attribute(DFileInfo::AttributeID::kStandardSize, &success).value<qint64>();
-    return size;
+    return ProxyFileInfo::size();
 }
 
 QString TrashFileInfoPrivate::symLinkTarget() const
@@ -471,7 +532,7 @@ QString TrashFileInfoPrivate::symLinkTarget() const
 
 int TrashFileInfo::countChildFile() const
 {
-    if (FileUtils::isTrashRootFile(urlOf(UrlInfoType::kUrl))) {
+    if (d->isTrashRoot) {
         if (!d->dFileInfo)
             return 0;
 
@@ -490,28 +551,40 @@ bool TrashFileInfo::isAttributes(const OptInfoType type) const
 {
     switch (type) {
     case FileIsType::kIsDir:
-        if (FileUtils::isTrashRootFile(urlOf(UrlInfoType::kUrl)))
+        if (d->isTrashRoot)
             return true;
         return ProxyFileInfo::isAttributes(type);
     case FileIsType::kIsReadable:
-        if (!d->dFileInfo)
-            return false;
+        if (d->isTrashRoot)
+            return true;
 
         if (d->targetUrl.isValid())
             return ProxyFileInfo::isAttributes(OptInfoType::kIsReadable);
 
-        return d->dFileInfo->attribute(DFileInfo::AttributeID::kAccessCanRead, nullptr).toBool();
-    case FileIsType::kIsWritable:
         if (!d->dFileInfo)
             return false;
 
+        return d->dFileInfo->attribute(DFileInfo::AttributeID::kAccessCanRead, nullptr).toBool();
+    case FileIsType::kIsWritable:
+        if (d->isTrashRoot)
+            return true;
+
         if (d->targetUrl.isValid())
             return ProxyFileInfo::isAttributes(type);
+
+        if (!d->dFileInfo)
+            return false;
 
         return d->dFileInfo->attribute(DFileInfo::AttributeID::kAccessCanWrite, nullptr).toBool();
     case FileIsType::kIsHidden:
         return false;
     case FileIsType::kIsSymLink:
+        if (d->isTrashRoot)
+            return false;
+
+        if (d->targetUrl.isValid())
+            return ProxyFileInfo::isAttributes(type);
+
         if (!d->dFileInfo)
             return false;
 
@@ -525,8 +598,12 @@ QVariant TrashFileInfo::timeOf(const TimeInfoType type) const
 {
     switch (type) {
     case TimeInfoType::kLastRead:
+        if (!d->isTrashRoot && d->targetUrl.isValid())
+            return ProxyFileInfo::timeOf(type);
         return d->lastRead();
     case TimeInfoType::kLastModified:
+        if (!d->isTrashRoot && d->targetUrl.isValid())
+            return ProxyFileInfo::timeOf(type);
         return d->lastModified();
     case TimeInfoType::kDeletionTime:
         return d->deletionTime();

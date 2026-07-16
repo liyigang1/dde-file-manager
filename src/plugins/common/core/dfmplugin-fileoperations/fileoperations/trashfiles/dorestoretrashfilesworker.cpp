@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2021 - 2023 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2021 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -8,6 +8,7 @@
 #include <dfm-base/base/standardpaths.h>
 #include <dfm-base/base/urlroute.h>
 #include <dfm-base/utils/universalutils.h>
+#include <dfm-base/utils/trashhelperutil.h>
 
 #include <dfm-io/dfmio_utils.h>
 #include <dfm-io/denumerator.h>
@@ -18,6 +19,7 @@
 #include <QMutex>
 #include <QSettings>
 #include <QStorageInfo>
+#include <QMap>
 
 DPFILEOPERATIONS_USE_NAMESPACE
 DoRestoreTrashFilesWorker::DoRestoreTrashFilesWorker(QObject *parent)
@@ -80,11 +82,25 @@ void DoRestoreTrashFilesWorker::onUpdateProgress()
 
 bool DoRestoreTrashFilesWorker::translateUrls()
 {
-    if (sourceUrls.length() <= 0 || sourceUrls.first().scheme() != dfmbase::Global::Scheme::kFile)
+    if (sourceUrls.length() <= 0)
+        return true;
+
+    // Separate sourceUrls into trash:// (keep as-is) and file:// (translate to trash://)
+    QList<QUrl> trashUrls;
+    QList<QUrl> fileUrls;
+    for (const auto &url : sourceUrls) {
+        if (url.scheme() == dfmbase::Global::Scheme::kFile)
+            fileUrls.append(url);
+        else
+            trashUrls.append(url);
+    }
+
+    // If no file:// URLs to translate, nothing to do
+    if (fileUrls.isEmpty())
         return true;
 
     QMap<QUrl, QSharedPointer<TrashHelper::DeleteTimeInfo>> targetUrls;
-    for (auto url : sourceUrls) {
+    for (auto url : fileUrls) {
         QStringList deleteInfo;
         AbstractJobHandler::SupportAction action = AbstractJobHandler::SupportAction::kNoAction;
         do {
@@ -110,25 +126,29 @@ bool DoRestoreTrashFilesWorker::translateUrls()
         targetUrls.insert(QUrl::fromPercentEncoding(url.toString().toUtf8()), info);
     }
 
-    if (targetUrls.size() < 0)
-        return false;
+    if (targetUrls.isEmpty())
+        return true;
 
     QString errorMsg;
 
     AbstractJobHandler::SupportAction action = AbstractJobHandler::SupportAction::kNoAction;
     TrashHelper trashHelper;
     trashHelper.setDeleteInfos(targetUrls);
+    QList<QUrl> translatedUrls;
     do {
         action = AbstractJobHandler::SupportAction::kNoAction;
-        if (!trashHelper.getTrashUrls(&sourceUrls, &errorMsg))
+        if (!trashHelper.getTrashUrls(&translatedUrls, &errorMsg))
             return false;
-        if (sourceUrls.length() <= 0)
+        if (translatedUrls.length() <= 0)
             action = doHandleErrorAndWait(targetUrls.keys().length() > 0 ? targetUrls.keys().first() : FileUtils::trashRootUrl(), QUrl(),
                                           AbstractJobHandler::JobErrorType::kFailedObtainTrashOriginalFile, false, errorMsg);
     } while (!isStopped() && action == AbstractJobHandler::SupportAction::kRetryAction);
 
     if (action != AbstractJobHandler::SupportAction::kNoAction)
         return false;
+
+    // Merge: translated file:// URLs + untouched trash:// URLs
+    sourceUrls = translatedUrls + trashUrls;
 
     return true;
 }
@@ -146,8 +166,28 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
     if (!allFilesList.empty())
         urlsSource = allFilesList;
 
-    QList<QUrl> failUrls;
+    // Pre-resolve all trash:// URLs to file:// URLs to avoid GIO virtual filesystem access
+    // which blocks on SMB disconnect
+    QList<QSharedPointer<DoRestoreTrashFileResolveResult>> resolvedResults;
     for (const auto &url : urlsSource) {
+        auto rr = QSharedPointer<DoRestoreTrashFileResolveResult>(new DoRestoreTrashFileResolveResult);
+        rr->trashUrl = url;
+
+        if (url.scheme() == dfmbase::Global::Scheme::kTrash) {
+            auto resolveResult = TrashHelperUtil::resolveTrashFile(url);
+            if (resolveResult.fileUrl.isValid()) {
+                rr->fileUrl = resolveResult.fileUrl;
+                rr->origPath = resolveResult.origPath;
+            }
+        }
+        resolvedResults.append(rr);
+    }
+
+    QList<QUrl> failUrls;
+
+    // Process pre-resolved trash URLs (direct file:// access, no GIO blocking)
+    for (const auto &rr : resolvedResults) {
+        const QUrl &url = rr->fileUrl.isValid() ? rr->fileUrl : rr->trashUrl;
         if (!stateCheck())
             return false;
 
@@ -156,7 +196,7 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
         if (handleSourceFiles.contains(fileUrl))
             continue;
 
-        DFileInfoPointer restoreInfo = checkRestoreInfo(url);
+        DFileInfoPointer restoreInfo = checkRestoreInfo(url, rr->origPath);
         if (restoreInfo.isNull()) {
             completeFilesCount++;
             handleSourceFiles.append(fileUrl);
@@ -176,11 +216,18 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
         }
         DFileInfoPointer fileInfo { new DFileInfo(url) };
 
-        // read trash info
-        QUrl trashInfoUrl { fileInfo->attribute(DFileInfo::AttributeID::kStandardTargetUri).toString().replace("/files/", "/info/") + ".trashinfo" };
-        QUrl trashUrl = QUrl(fileInfo->attribute(DFileInfo::AttributeID::kStandardTargetUri).toString());
-        fileInfo.reset(new DFileInfo(trashUrl));
-        const QString &trashInfoCache { DFMIO::DFile(trashInfoUrl).readAll() };
+        QString localFilePath = url.toLocalFile();
+        QString trashInfoPath = localFilePath;
+        if (!localFilePath.isEmpty()) {
+            int filesIdx = trashInfoPath.indexOf("/files/");
+            if (filesIdx >= 0) {
+                trashInfoPath = trashInfoPath.left(filesIdx) + "/info/"
+                        + trashInfoPath.mid(filesIdx + 7) + ".trashinfo";
+            } else {
+                trashInfoPath.clear();
+            }
+        }
+
         emitCurrentTaskNotify(url, restoreInfo->uri());
         bool ok = false;
         DFileInfoPointer newTargetInfo = doCheckFile(fileInfo,
@@ -195,10 +242,8 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
         bool trashSucc = fileHandler.moveFile(url, newTargetInfo->uri(), DFMIO::DFile::CopyFlag::kOverwrite);
         if (trashSucc) {
             completeFilesCount++;
-            if (!completeSourceFiles.contains(fileUrl)) {
-                completeSourceFiles.append(fileUrl);
-                completeCustomInfos.append(trashInfoCache);
-            }
+            if (!completeSourceFiles.contains(rr->trashUrl))
+                completeSourceFiles.append(rr->trashUrl);
             if (!completeTargetFiles.contains(restoreInfo->uri()))
                 completeTargetFiles.append(restoreInfo->uri());
 
@@ -216,6 +261,9 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
             if (!trashSucc)
                 failUrls.append(url);
         }
+
+        if (trashSucc && !trashInfoPath.isEmpty())
+            localFileHandler->deleteFile(QUrl::fromLocalFile(trashInfoPath));
         handleSourceFiles.append(fileUrl);
     }
 
@@ -256,24 +304,31 @@ DFileInfoPointer DoRestoreTrashFilesWorker::createParentDir(const QUrl &fromUrl,
     return targetFileInfo;
 }
 
-DFileInfoPointer DoRestoreTrashFilesWorker::checkRestoreInfo(const QUrl &url)
+DFileInfoPointer DoRestoreTrashFilesWorker::checkRestoreInfo(const QUrl &url, const QString &origPath)
 {
     DFileInfoPointer result{ nullptr };
     AbstractJobHandler::SupportAction action = AbstractJobHandler::SupportAction::kNoAction;
     do {
         action = AbstractJobHandler::SupportAction::kNoAction;
-        DFileInfoPointer fileInfo(new DFileInfo(url));
 
         QUrl restoreFileUrl;
         if (!this->targetUrl.isValid()) {
-            // 获取回收站文件的原路径
-            restoreFileUrl = QUrl::fromLocalFile(fileInfo->attribute(DFileInfo::AttributeID::kTrashOrigPath).toString());
+            if (!origPath.isEmpty()) {
+                // Use pre-resolved origPath from .trashinfo (avoids GIO trash:// access)
+                restoreFileUrl = QUrl::fromLocalFile(origPath);
+            } else {
+                // Fallback: query GIO for trash original path (may block on SMB disconnect)
+                DFileInfoPointer fileInfo(new DFileInfo(url));
+                restoreFileUrl = QUrl::fromLocalFile(fileInfo->attribute(DFileInfo::AttributeID::kTrashOrigPath).toString());
+            }
+
             if (!restoreFileUrl.isValid()) {
                 action = doHandleErrorAndWait(url, restoreFileUrl, AbstractJobHandler::JobErrorType::kGetRestorePathError);
                 result.clear();
                 continue;
             }
         } else {
+            DFileInfoPointer fileInfo(new DFileInfo(url));
             restoreFileUrl = DFMIO::DFMUtils::buildFilePath(this->targetUrl.toString().toStdString().c_str(),
                                                             fileInfo->attribute(DFileInfo::AttributeID::kStandardFileName).toString()
                                                             .toStdString().c_str(), nullptr);

@@ -9,9 +9,11 @@
 
 #include <QStorageInfo>
 #include <QDir>
+#include <QFile>
 #include <QDebug>
 #include <QRegularExpression>
 #include <QDateTime>
+#include <QTextStream>
 
 #include <dfm-io/dfmio_utils.h>
 
@@ -19,7 +21,7 @@
 #include <sys/stat.h>
 #include <dirent.h>
 
-DPFILEOPERATIONS_BEGIN_NAMESPACE
+DFMBASE_BEGIN_NAMESPACE
 namespace {
 
 static const QRegularExpression kConflictSuffixRe(QStringLiteral("^(\\d+)\\.(.+)$"));
@@ -64,8 +66,10 @@ static QString stripConflictSuffix(const QString &fileName)
 static bool parseTrashInfo(const QString &infoFilePath, QString &origPath, qint64 &deletionEpoch)
 {
     QFile f(infoFilePath);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        qWarning() << "parseTrashInfo: cannot open" << infoFilePath << f.errorString();
         return false;
+    }
 
     QTextStream stream(&f);
     origPath.clear();
@@ -83,7 +87,8 @@ static bool parseTrashInfo(const QString &infoFilePath, QString &origPath, qint6
         }
     }
 
-    return !origPath.isEmpty() && deletionEpoch > 0;
+    // 仅需 Path= 有效即返回 true，DeletionDate 可选
+    return !origPath.isEmpty();
 }
 
 }   // namespace
@@ -178,7 +183,9 @@ QMap<QUrl, QUrl> resolveTrashUrls(const QMap<QUrl, QSharedPointer<TrashHelper::D
                 QUrl trashUrl;
                 trashUrl.setScheme("trash");
                 // 只有主目录下的trash使用的是相对路径，其他都是使用的绝对路径所以这里进行了替换
-                trashUrl.setPath(trashFilePath.replace(kHomeTrashFiles, ""));
+                if (trashFilePath.startsWith(kHomeTrashFiles))
+                    trashFilePath = trashFilePath.mid(kHomeTrashFiles.length());
+                trashUrl.setPath(trashFilePath);
                 result.insert(mapIt.key(), trashUrl);
                 matched = true;
                 break;
@@ -199,5 +206,73 @@ QString getHomeTrashRoot()
     return kHomeTrash;
 }
 
+TrashFileResolveResult resolveTrashFile(const QUrl &trashUrl)
+{
+    TrashFileResolveResult result;
+
+    if (trashUrl.scheme() != Global::Scheme::kTrash)
+        return result;
+
+    // Extract filename from trash:// URL (path is "/filename")
+    // 主目录trash: url : trash:///text.txt
+    // 非主目录trash: url : trash:///\media\user\mydata\.Trash-1000\files\text.txt
+    QString fileName = QUrl::fromPercentEncoding(trashUrl.path().toUtf8());
+    fileName = QDir::cleanPath(fileName);
+    QString rootPath;
+    if (fileName.startsWith("/"))
+        fileName = fileName.mid(1);
+    if (fileName.isEmpty())
+        return result;
+
+    auto tryResolve = [&](const QString &trashRoot) -> bool {
+        QString filePath = trashRoot + "/files/" + fileName;
+
+        // Read .trashinfo to get origPath
+        QString origPath;
+        qint64 deletionEpoch = 0;
+        QString infoFilePath = trashRoot + "/info/" + fileName + ".trashinfo";
+        // 主目录trash: info 内容:
+        // [Trash Info]
+        // Path=/home/user/Pictures/memory-limit.conf
+        // DeletionDate=2026-07-15T15:49:24
+        // 非主目录trash: info 内容:
+
+        // [Trash Info]
+        // Path=%E6%96%B0%E5%BB%BA%E6%96%87%E6%9C%AC.txt
+        // DeletionDate=2026-07-16T11:30:19
+        // 所以需要rootpath拼接
+        if (parseTrashInfo(infoFilePath, origPath, deletionEpoch)) {
+            // rootPath 已是明文，无需解码
+            result.fileUrl = QUrl::fromLocalFile(filePath);
+            result.origPath = QDir::cleanPath(rootPath + QUrl::fromPercentEncoding(origPath.toUtf8()));
+            result.deletionEpoch = deletionEpoch;
+            return true;   // <-- 添加此行：parseTrashInfo 成功时返回 true
+        }
+        return false;
+    };
+
+    auto otherTrashFlag = "\\.Trash-" + QString::number(getuid()) + "\\files\\";
+    // 1. Home trash (always local, never blocks on SMB disconnect)
+    if (!fileName.contains(otherTrashFlag)) {
+        tryResolve(kHomeTrash);
+        return result;
+    }
+
+    fileName = fileName.replace("\\", "/");
+    QString trashRootPath = fileName.left(fileName.lastIndexOf("/"));
+    if (fileName.startsWith(trashRootPath + "/"))
+        fileName = fileName.mid(trashRootPath.length() + 1);
+
+    if (!trashRootPath.endsWith("/files") || !trashRootPath.contains(".Trash-") || fileName.isEmpty())
+        return result;
+
+    trashRootPath = trashRootPath.left(trashRootPath.length() - 6);
+    rootPath = trashRootPath.left(trashRootPath.lastIndexOf(".Trash-"));
+
+    tryResolve(trashRootPath);
+
+    return result;
+}
+
 }   // namespace TrashHelperUtil
-DPFILEOPERATIONS_END_NAMESPACE
+DFMBASE_END_NAMESPACE

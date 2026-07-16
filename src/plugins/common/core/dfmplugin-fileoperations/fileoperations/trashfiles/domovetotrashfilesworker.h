@@ -7,7 +7,7 @@
 
 #include "dfmplugin_fileoperations_global.h"
 #include "fileoperations/fileoperationutils/fileoperatebaseworker.h"
-#include "fileoperations/fileoperationutils/trashhelperutil.h"
+#include <dfm-base/utils/trashhelperutil.h>
 
 #include <dfm-base/interfaces/abstractjobhandler.h>
 #include <dfm-base/interfaces/fileinfo.h>
