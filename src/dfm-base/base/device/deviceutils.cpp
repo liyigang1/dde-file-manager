@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022 - 2023 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2022 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -255,6 +255,7 @@ bool DeviceUtils::isPWUserspaceOpticalDiscDev(const QString &dev)
 {
     if (!dev.startsWith("/dev/sr"))
         return false;
+  
     using namespace GlobalServerDefines;
     const QString &id { DeviceUtils::getBlockDeviceId(dev) };
     const auto &map { DevProxyMng->queryBlockInfo(id) };
@@ -308,7 +309,16 @@ bool DeviceUtils::supportSetPermissionsDevice(const QUrl &url)
     if (!url.isValid())
         return false;
 
-    return !isMtpFile(url);
+    if (isMtpFile(url))
+        return false;
+
+    if (isSamba(url))
+        return false;
+
+    if (MountTableUtils::instance()->isSharePotocolMount(url))
+        return false;
+
+    return true;
 }
 
 bool DeviceUtils::isExternalBlock(const QUrl &url)
