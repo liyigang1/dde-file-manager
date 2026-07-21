@@ -54,7 +54,7 @@ void TagWidget::loadTags(const QUrl &url)
     if (!d->crumbEdit || !d->colorListWidget || !shouldShow(url))
         return;
 
-    const QStringList tagNameList = TagManager::instance()->getTagsByUrls({ url.toString() });
+    const QStringList tagNameList = TagManager::instance()->getTagsByUrls({ url });
     QMap<QString, QColor> tagsMap = TagManager::instance()->getTagsColor(tagNameList);
     QList<QColor> selectColors;
     d->crumbEdit->setProperty("LoadFileTags", true);
