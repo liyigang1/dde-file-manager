@@ -553,6 +553,17 @@ void FileView::keyPressEvent(QKeyEvent *event)
             case Qt::Key_Right:
                 return QWidget::keyPressEvent(event);
             }
+            break;
+        // Ctrl+Left/Right 用于前进/后退（由 FileManagerWindowPrivate::processKeyPressEvent
+        // 发射 reqBack/reqForward 信号处理）。此处必须显式转发给 QWidget::keyPressEvent，
+        // 否则会落入 DListView::keyPressEvent（即 QAbstractItemView）的默认实现
+        case Qt::ControlModifier:
+            switch (event->key()) {
+            case Qt::Key_Left:
+            case Qt::Key_Right:
+                return QWidget::keyPressEvent(event);
+            }
+            break;
         }
         return DListView::keyPressEvent(event);
     }
