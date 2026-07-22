@@ -184,7 +184,6 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
     }
 
     QList<QUrl> failUrls;
-
     // Process pre-resolved trash URLs (direct file:// access, no GIO blocking)
     for (const auto &rr : resolvedResults) {
         const QUrl &url = rr->fileUrl.isValid() ? rr->fileUrl : rr->trashUrl;
@@ -192,23 +191,21 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
             return false;
 
         workData->currentOptCount.store(0);
-        auto fileUrl = FileUtils::bindUrlTransform(url);
-        if (handleSourceFiles.contains(fileUrl))
+        if (handleSourceFiles.contains(rr->trashUrl))
             continue;
 
-        DFileInfoPointer restoreInfo = checkRestoreInfo(url, rr->origPath);
+        DFileInfoPointer restoreInfo = checkRestoreInfo(rr->trashUrl, rr->origPath);
         if (restoreInfo.isNull()) {
             completeFilesCount++;
-            handleSourceFiles.append(fileUrl);
+            handleSourceFiles.append(rr->trashUrl);
             continue;
         }
-
 
         DFileInfoPointer targetInfo = createParentDir(url, restoreInfo, &result);
         if (targetInfo.isNull()) {
             if (result) {
                 completeFilesCount++;
-                handleSourceFiles.append(fileUrl);
+                handleSourceFiles.append(rr->trashUrl);
                 continue;
             } else {
                 return false;
@@ -228,13 +225,13 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
             }
         }
 
-        emitCurrentTaskNotify(url, restoreInfo->uri());
+        emitCurrentTaskNotify(rr->trashUrl, restoreInfo->uri());
         bool ok = false;
         DFileInfoPointer newTargetInfo = doCheckFile(fileInfo,
                                                      targetInfo,
                                                      fileInfo->attribute(DFileInfo::AttributeID::kStandardFileName).toString(), &ok);
         if (newTargetInfo.isNull()) {
-            handleSourceFiles.append(fileUrl);
+            handleSourceFiles.append(rr->trashUrl);
             continue;
         }
 
@@ -247,7 +244,7 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
             if (!completeTargetFiles.contains(restoreInfo->uri()))
                 completeTargetFiles.append(restoreInfo->uri());
 
-            emit fileRenamed(fileUrl, newTargetInfo->uri());
+            emit fileRenamed(rr->trashUrl, newTargetInfo->uri());
         } else {
             auto errorCode = fileHandler.errorCode();
             switch (errorCode) {
@@ -264,7 +261,7 @@ bool DoRestoreTrashFilesWorker::doRestoreTrashFiles()
 
         if (trashSucc && !trashInfoPath.isEmpty())
             localFileHandler->deleteFile(QUrl::fromLocalFile(trashInfoPath));
-        handleSourceFiles.append(fileUrl);
+        handleSourceFiles.append(rr->trashUrl);
     }
 
     if (failUrls.count() > 0) {
