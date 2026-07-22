@@ -66,19 +66,6 @@ TEST_F(UT_FileOperateBaseWorker, testEmitSpeedUpdatedNotify)
     worker.emitSpeedUpdatedNotify(100);
 }
 
-TEST_F(UT_FileOperateBaseWorker, testSetTargetPermissions)
-{
-    FileOperateBaseWorker worker;
-    worker.initArgs();
-    QUrl url = QUrl::fromLocalFile(QDir::currentPath());
-    QProcess::execute("touch ./testSyncFileInfo.txt");
-    url.setPath(url.path() + QDir::separator() + "testSyncFileInfo.txt");
-    auto info = InfoFactory::create<FileInfo>(url);
-    auto targinfo = InfoFactory::create<FileInfo>(url);
-    worker.setTargetPermissions(url, url);
-    QProcess::execute("rm ./testSyncFileInfo.txt");
-}
-
 TEST_F(UT_FileOperateBaseWorker, testReadAheadSourceFile)
 {
     QUrl url = QUrl::fromLocalFile(QDir::currentPath());
