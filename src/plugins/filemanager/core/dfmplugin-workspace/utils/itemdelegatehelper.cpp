@@ -11,6 +11,7 @@
 #include <QApplication>
 #include <QTextCodec>
 #include <QPainterPath>
+#include <QCache>
 
 #include <cmath>
 
@@ -24,7 +25,20 @@ using namespace dfmbase;
  *
  * \return QPixmap icon的pixmap图片
  **/
-QPixmap ItemDelegateHelper::getIconPixmap(const QIcon &icon, const QSize &size, qreal pixelRatio = 1.0, QIcon::Mode mode, QIcon::State state)
+// 仅限 GUI 线程使用：QCache 非线程安全，getIconPixmap / paintIcon 均在 GUI 线程调用
+static QCache<QString, QPixmap> &thumbDprCache()
+{
+    static QCache<QString, QPixmap> cache(kThumbDprCacheMaxCost);
+    return cache;
+}
+
+void ItemDelegateHelper::clearThumbCache()
+{
+    // 切换目录时清理缩略图缩放缓存
+    thumbDprCache().clear();
+}
+
+QPixmap ItemDelegateHelper::getIconPixmap(const QIcon &icon, const QSize &size, qreal pixelRatio, QIcon::Mode mode, QIcon::State state, bool isThumb)
 {
     if (icon.isNull())
         return QPixmap();
@@ -33,9 +47,40 @@ QPixmap ItemDelegateHelper::getIconPixmap(const QIcon &icon, const QSize &size, 
     if (size.width() <= 0 || size.height() <= 0)
         return QPixmap();
 
-    auto px = icon.pixmap(size, mode, state);
-    px.setDevicePixelRatio(qApp->devicePixelRatio());
+    const qreal dpr = pixelRatio > 0 ? pixelRatio : qApp->devicePixelRatio();
 
+    // 缩略图图标(QPixmapIconEngine)不处理 DPR，pixmap(size) 返回 size 像素，
+    // 直接 setDevicePixelRatio(dpr) 后逻辑尺寸变为 size/dpr，导致 HiDPI 下缩略图偏小。
+    // 因此对 dpr>1 的缩略图直接按物理尺寸请求（避免先 pixmap(size) 再 pixmap(physicalSize)
+    // 的两次调用），并 setDevicePixelRatio(dpr) 使逻辑尺寸与请求尺寸一致；仅当物理尺寸超过
+    // 缩略图源图上限(kLarge=256)时源图不足，需 scaled 放大以填满图标区域，结果用独立 QCache
+    // 缓存避免重复计算。主题图标(DCI/SVG)引擎内部已处理 DPR，不受此逻辑影响。
+    QPixmap px;
+    if (isThumb && dpr > 1.0) {
+        QSize physicalSize(qRound(size.width() * dpr), qRound(size.height() * dpr));
+        px = icon.pixmap(physicalSize, mode, state);
+        if (physicalSize.width() > Global::kLarge && px.size() != physicalSize) {
+            QString cacheKey = QString("thumb_hqdpr_%1_%2x%3_%4_%5")
+                    .arg(icon.cacheKey())
+                    .arg(physicalSize.width())
+                    .arg(physicalSize.height())
+                    .arg(static_cast<int>(mode))
+                    .arg(static_cast<int>(state));
+
+            // 直接用 object() 返回值判断，避免 contains()+object() 双重哈希查找
+            if (auto *cached = thumbDprCache().object(cacheKey)) {
+                px = *cached;
+            } else {
+                px = px.scaled(physicalSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                int cost = px.width() * px.height() * px.depth() / 8 / 1024;  // KB
+                thumbDprCache().insert(cacheKey, new QPixmap(px), cost ? cost : 1);
+            }
+        }
+    } else {
+        px = icon.pixmap(size, mode, state);
+    }
+
+    px.setDevicePixelRatio(dpr);
     return px;
 }
 /*!
@@ -48,7 +93,7 @@ bool ItemDelegateHelper::paintIcon(QPainter *painter, const QIcon &icon, const P
     // Copy of QStyle::alignedRect
     Qt::Alignment alignment = visualAlignment(painter->layoutDirection(), opts.alignment);
     const qreal pixelRatio = painter->device()->devicePixelRatioF();
-    const QPixmap &px = getIconPixmap(icon, opts.rect.size().toSize(), pixelRatio, opts.mode, opts.state);
+    const QPixmap &px = getIconPixmap(icon, opts.rect.size().toSize(), pixelRatio, opts.mode, opts.state, opts.isThumb);
 
     // 缩略图缩放到指定的size，绘制不出来就直接返回，绘制fileicon
     if (px.isNull() && opts.isThumb)

@@ -6,6 +6,7 @@
 #include "views/fileview.h"
 #include "utils/workspacehelper.h"
 #include "utils/fileoperatorhelper.h"
+#include "utils/itemdelegatehelper.h"
 #include "utils/filedatamanager.h"
 #include "utils/filesortworker.h"
 #include "models/rootinfo.h"
@@ -116,6 +117,9 @@ QModelIndex FileViewModel::setRootUrl(const QUrl &url)
 {
     if (!url.isValid())
         return QModelIndex();
+
+    // 切换目录时清理缩略图 DPR 缩放缓存
+    ItemDelegateHelper::clearThumbCache();
 
     QVariantMap data;
     data.insert("action", "Open");

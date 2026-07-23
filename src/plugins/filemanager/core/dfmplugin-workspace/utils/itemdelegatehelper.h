@@ -32,6 +32,9 @@ inline constexpr int kListModeRightPadding = { 10 };
 inline constexpr int kListModeColumnPadding = { 10 };
 // end
 
+// 缩略图 DPR 缩放缓存上限（按像素字节数计 cost，单位 KB；仅 GUI 线程使用）
+inline constexpr int kThumbDprCacheMaxCost { 50 * 1024 };  // 50 MB
+
 class ItemDelegateHelper
 {
 public:
@@ -58,7 +61,9 @@ public:
         return alignment;
     }
     static QPixmap getIconPixmap(const QIcon &icon, const QSize &size, qreal pixelRatio,
-                                 QIcon::Mode mode = QIcon::Normal, QIcon::State state = QIcon::Off);
+                                 QIcon::Mode mode = QIcon::Normal, QIcon::State state = QIcon::Off,
+                                 bool isThumb = false);
+    static void clearThumbCache();
     static bool paintIcon(QPainter *painter, const QIcon &icon, const PaintIconOpts &opts);
 
     static void hideTooltipImmediately();
