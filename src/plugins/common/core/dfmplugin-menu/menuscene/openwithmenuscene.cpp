@@ -108,6 +108,7 @@ bool OpenWithMenuScene::create(QMenu *parent)
     QAction *tempAction = parent->addAction(d->predicateName.value(ActionID::kOpenWith));
     d->predicateAction[ActionID::kOpenWith] = tempAction;
     tempAction->setProperty(ActionPropertyKey::kActionID, QString(ActionID::kOpenWith));
+    tempAction->setProperty("act_group_id", "dfm_open_group");
 
     QMenu *subMenu = new QMenu(parent);
     tempAction->setMenu(subMenu);

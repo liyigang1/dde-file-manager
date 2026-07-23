@@ -107,6 +107,7 @@ bool FileOperatorMenuScene::create(QMenu *parent)
     QAction *tempAction = parent->addAction(d->predicateName.value(ActionID::kOpen));
     d->predicateAction[ActionID::kOpen] = tempAction;
     tempAction->setProperty(ActionPropertyKey::kActionID, QString(ActionID::kOpen));
+    tempAction->setProperty("act_group_id", "dfm_open_group");
 
     if (d->selectFiles.count() == 1) {
         auto focusFileInfo = d->focusFileInfo;
