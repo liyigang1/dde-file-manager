@@ -8,6 +8,8 @@
 #include <dfm-base/utils/fileutils.h>
 #include <dfm-base/utils/chinese2pinyin.h>
 #include <dfm-base/base/schemefactory.h>
+#include <dfm-base/mimetype/dmimedatabase.h>
+#include <dfm-base/dfm_global_defines.h>
 
 #include <QDir>
 #include <QSettings>
@@ -166,8 +168,20 @@ QIcon DesktopFileInfo::fileIcon()
 
         QDir::setCurrent(currentDir);
 
-        if (!d->icon.isNull() && QPixmap(fileInfo.absoluteFilePath()).isNull())
-            d->icon = QIcon();
+        if (!d->icon.isNull() && QPixmap(fileInfo.absoluteFilePath()).isNull()) {
+            // QPixmap may fail to load due to extension mismatch (e.g., .png but actual SVG)
+            // Detect actual MIME type by content to handle files with wrong extension
+            QString mimeType = DMimeDatabase().mimeTypeForFile(QUrl::fromLocalFile(fileInfo.absoluteFilePath()), QMimeDatabase::MatchContent).name();
+            if (mimeType == DFMGLOBAL_NAMESPACE::Mime::kTypeImageSvgXml) {
+                QPixmap svgPixmap;
+                if (svgPixmap.load(fileInfo.absoluteFilePath(), "svg"))
+                    d->icon = QIcon(svgPixmap);
+                else
+                    d->icon = QIcon();
+            } else {
+                d->icon = QIcon();
+            }
+        }
     }
 
     if (d->icon.isNull()) {
