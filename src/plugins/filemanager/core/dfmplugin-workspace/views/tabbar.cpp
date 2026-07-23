@@ -527,6 +527,7 @@ void TabBar::initializeConnections()
     QObject::connect(DevProxyMng, &DeviceProxyManager::blockDevUnmounted, this, &TabBar::closeTabAndRemoveCachedMnts);
     QObject::connect(DevProxyMng, &DeviceProxyManager::blockDevRemoved, this, &TabBar::closeTabAndRemoveCachedMnts);
     QObject::connect(DevProxyMng, &DeviceProxyManager::protocolDevUnmounted, this, &TabBar::closeTabAndRemoveCachedMnts);
+    QObject::connect(DevProxyMng, &DeviceProxyManager::protocolDevRemoved, this, &TabBar::closeTabAndRemoveCachedMnts);
 
     for (auto id : DevProxyMng->getAllBlockIds()) {
         auto datas = DevProxyMng->queryBlockInfo(id);
