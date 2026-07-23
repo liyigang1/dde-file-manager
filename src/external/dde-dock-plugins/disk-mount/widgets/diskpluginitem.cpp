@@ -94,5 +94,5 @@ void DiskPluginItem::resizeEvent(QResizeEvent *e)
 
 QSize DiskPluginItem::sizeHint() const
 {
-    return QSize(26, 26);
+    return QSize(PLUGIN_BACKGROUND_MIN_SIZE, PLUGIN_BACKGROUND_MIN_SIZE);
 }
