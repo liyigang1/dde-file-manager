@@ -917,7 +917,7 @@ bool FileOperationsEventReceiver::handleOperationOpenFiles(const quint64 windowI
         return false;
 
     QString error;
-    if (!urls.isEmpty() && !dfmbase::FileUtils::isLocalFile(urls.first())) {
+    if (!urls.isEmpty() && (!dfmbase::FileUtils::isLocalFile(urls.first()) || dfmbase::FileUtils::isTrashFile(urls.first()))) {
         // hook events
         if (dpfHookSequence->run("dfmplugin_fileoperations", "hook_Operation_OpenFileInPlugin", windowId, urls)) {
             dpfSignalDispatcher->publish(DFMBASE_NAMESPACE::GlobalEventType::kOpenFilesResult, windowId, urls, true, error);
@@ -954,7 +954,7 @@ bool FileOperationsEventReceiver::handleOperationOpenFiles(const quint64 windowI
         return false;
 
     QString error;
-    if (!urls.isEmpty() && !dfmbase::FileUtils::isLocalFile(urls.first())) {
+    if (!urls.isEmpty() && (!dfmbase::FileUtils::isLocalFile(urls.first()) || dfmbase::FileUtils::isTrashFile(urls.first()))) {
         // hook events
         if (dpfHookSequence->run("dfmplugin_fileoperations", "hook_Operation_OpenFileInPlugin", windowId, urls)) {
             if (ok)

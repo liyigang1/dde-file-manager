@@ -102,7 +102,7 @@ bool TrashFileHelper::openFileInPlugin(quint64 windowId, const QList<QUrl> urls)
     Q_UNUSED(windowId);
     if (urls.isEmpty())
         return false;
-    if (urls.first().scheme() != scheme())
+    if (urls.first().scheme() != scheme() && !FileUtils::isTrashFile(urls.first()))
         return false;
 
     bool isOpenFile = false;
