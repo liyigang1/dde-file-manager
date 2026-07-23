@@ -37,6 +37,7 @@ DDialog *DialogManager::showQueryScanningDialog(const QString &title)
 {   // stop scan device
     DDialog *d = new DDialog;
     d->setTitle(title);
+    d->setWindowTitle(title);
     d->setAttribute(Qt::WA_DeleteOnClose);
     Qt::WindowFlags flags = d->windowFlags();
     d->setWindowFlags(flags | Qt::CustomizeWindowHint | Qt::WindowStaysOnTopHint);
