@@ -21,6 +21,9 @@
 #include <QTimer>
 #include <QDBusInterface>
 #include <QNetworkInterface>
+#include <QDir>
+#include <dirent.h>
+#include <cerrno>
 
 #include <unistd.h>
 
@@ -87,8 +90,48 @@ void travers_prehandler::networkAccessPrehandler(quint64 winId, const QUrl &url,
     DevMngIns->mountNetworkDeviceAsync(mountSource, [=](bool ok, const DFMMOUNT::OperationErrorInfo &err, const QString &mpt) {
         fmInfo() << "mount done: " << url << ok << err.code << err.message << mpt;
         if (!mpt.isEmpty()) {
-            if (err.code == DFMMOUNT::DeviceError::kNoError)
-                recordSubPath(mountSource, subPath);
+            if (err.code == DFMMOUNT::DeviceError::kNoError) {
+                // If the user navigated to a sub-directory, loop upward
+                // checking each ancestor's iteration permission.  Keep climbing
+                // until we reach the mount point (root) or an ancestor that is
+                // not iterable.  Save the highest accessible ancestor as the
+                // default access path (Bug #278661, #254259).
+                QString savedPath = subPath;
+                if (!subPath.isEmpty()) {
+                    QDir fullDir(QDir(mpt).filePath(subPath));
+                    QDir rootDir(mpt);
+                    while (fullDir.absolutePath() != rootDir.absolutePath()) {
+                        QDir parent = fullDir;
+                        if (!parent.cdUp())
+                            break;
+                        // Defensive: cdUp() may return true without changing
+                        // the path at the filesystem root — bail out to avoid
+                        // an infinite loop.
+                        if (parent.absolutePath() == fullDir.absolutePath())
+                            break;
+                        // Check whether the parent directory is actually
+                        // iterable by attempting to open and read it.  This is
+                        // more reliable than isReadable()/isExecutable() on
+                        // network filesystems (e.g. SMB via gvfs/fuse) where
+                        // access() may not reflect real permissions.
+                        const QByteArray parentPath = parent.absolutePath().toUtf8();
+                        DIR *dirp = opendir(parentPath.constData());
+                        if (!dirp)
+                            break;
+                        errno = 0;
+                        struct dirent *next = readdir(dirp);
+                        int savedErrno = errno;
+                        closedir(dirp);
+                        if (!next && savedErrno != 0)
+                            break;
+                        fullDir = parent;
+                    }
+                    savedPath = QDir(mpt).relativeFilePath(fullDir.absolutePath());
+                    if (savedPath == ".")
+                        savedPath = QString();
+                }
+                recordSubPath(mountSource, savedPath);
+            }
             QString jumpTo(subPath);
             if (jumpTo.isEmpty())
                 jumpTo = readSubPath(mountSource);
