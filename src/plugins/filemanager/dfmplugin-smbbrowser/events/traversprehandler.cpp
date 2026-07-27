@@ -39,14 +39,10 @@ void travers_prehandler::networkAccessPrehandler(quint64 winId, const QUrl &url,
 
     // the mounted source must be the TOP dir.
     // if smb://1.2.3.4/top/subdir is passed in, the param passed to mount function must be smb://1.2.3.4/top
-    // and only deal smb scheme now.
     QString mountSource = url.toString();
     QString subPath;
-    bool isSmb = false;
-    if (scheme == Global::Scheme::kSmb) {
-        mountSource = prehandler_utils::splitMountSource(url.toString(), &subPath);
-        isSmb = true;
-    }
+    bool isSmb = scheme == Global::Scheme::kSmb;
+    mountSource = prehandler_utils::extractMountSource(url.toString(), &subPath);
 
     // fix 237183
     QString origUrl;
@@ -166,9 +162,10 @@ void travers_prehandler::smbAccessPrehandler(quint64 winId, const QUrl &url, std
     QTimer::singleShot(100, qApp, [=] { networkAccessPrehandler(winId, url, after); });
 }
 
-QString prehandler_utils::splitMountSource(const QString &source, QString *subPath)
+QString prehandler_utils::extractMountSource(const QString &source, QString *subPath)
 {
-    static const QRegularExpression regx(R"((^smb://[^/]*/[^/]*))");
+    static const QRegularExpression regx(R"((^smb://[^/]*/[^/]*|^s?ftp://[^/]*))",
+                                        QRegularExpression::CaseInsensitiveOption);
     auto match = regx.match(source);
     if (match.hasMatch()) {
         QString top = match.captured(1);

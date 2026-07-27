@@ -24,7 +24,7 @@ void onSmbRootMounted(const QString &mountSource, Handler after);
 }   // namespace travers_prehandler
 
 namespace prehandler_utils {
-QString splitMountSource(const QString &source, QString *subPath = nullptr);
+QString extractMountSource(const QString &source, QString *subPath = nullptr);
 }   // namespace prehandler_utils
 
 DPSMBBROWSER_END_NAMESPACE

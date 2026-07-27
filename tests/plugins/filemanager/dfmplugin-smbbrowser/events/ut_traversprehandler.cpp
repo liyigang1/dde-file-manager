@@ -136,20 +136,20 @@ private:
 
 TEST_F(UT_PrehandlerUtils, SplitMountSource)
 {
-    EXPECT_EQ("hello", prehandler_utils::splitMountSource("hello"));
+    EXPECT_EQ("hello", prehandler_utils::extractMountSource("hello"));
     QString sub;
-    EXPECT_EQ("smb://1.2.3.4/hello", prehandler_utils::splitMountSource("smb://1.2.3.4/hello/", &sub));
+    EXPECT_EQ("smb://1.2.3.4/hello", prehandler_utils::extractMountSource("smb://1.2.3.4/hello/", &sub));
     EXPECT_TRUE(sub.isEmpty());
 
     sub.clear();
-    EXPECT_EQ("smb://1.2.3.4/hello", prehandler_utils::splitMountSource("smb://1.2.3.4/hello/world", &sub));
+    EXPECT_EQ("smb://1.2.3.4/hello", prehandler_utils::extractMountSource("smb://1.2.3.4/hello/world", &sub));
     EXPECT_EQ("world", sub);
 
     sub.clear();
-    EXPECT_NE("smb://1.2.3.4/helloworld", prehandler_utils::splitMountSource("smb://1.2.3.4/hello/", &sub));
-    EXPECT_NE("smb://1.2.3.4worldhello", prehandler_utils::splitMountSource("smb://1.2.3.4/hello/world", &sub));
+    EXPECT_NE("smb://1.2.3.4/helloworld", prehandler_utils::extractMountSource("smb://1.2.3.4/hello/", &sub));
+    EXPECT_NE("smb://1.2.3.4worldhello", prehandler_utils::extractMountSource("smb://1.2.3.4/hello/world", &sub));
 
     sub.clear();
-    EXPECT_TRUE(prehandler_utils::splitMountSource("").isEmpty());
-    EXPECT_NO_FATAL_FAILURE(prehandler_utils::splitMountSource("", nullptr));
+    EXPECT_TRUE(prehandler_utils::extractMountSource("").isEmpty());
+    EXPECT_NO_FATAL_FAILURE(prehandler_utils::extractMountSource("", nullptr));
 }
