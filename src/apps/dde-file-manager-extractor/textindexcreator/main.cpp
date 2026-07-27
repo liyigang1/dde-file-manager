@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "textindexcreatorapp.h"
+#include "crashhandler.h"
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -41,6 +42,11 @@ int main(int argc, char *argv[])
 
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName("dde-file-manager-extractor");
+#ifdef QT_DEBUG
+    // Debug: let the kernel produce core dumps for debugging.
+#else
+    installCrashHandlerNoCore();   // Release: suppress core, parent still sees CrashExit
+#endif
     QGuiApplication::setApplicationVersion("1.0.0");
 
     // Parse command line arguments

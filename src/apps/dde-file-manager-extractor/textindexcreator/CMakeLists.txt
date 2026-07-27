@@ -32,6 +32,7 @@ target_link_libraries(${BIN_NAME} PRIVATE
     Dtk::Core
     dde-file-manager-textindex-creator-lib
     dfm-search
+    ${CMAKE_DL_LIBS}
     ${GLIB_LIBRARIES}
     PkgConfig::Lucene
 )
