@@ -322,7 +322,7 @@ TEST_F(UT_FileItemData, IsDirData){
 
     itemData->data(kItemCreateFileInfoRole);
     data = itemData->data(kItemFileIsDirRole);
-    EXPECT_EQ(data.toBool(), itemData->info->isAttributes(OptInfoType::kIsDir));
+    EXPECT_EQ(data.toBool(), info->isDir());
 }
 
 TEST_F(UT_FileItemData, CanRenameData){

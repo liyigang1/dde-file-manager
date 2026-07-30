@@ -202,10 +202,10 @@ QVariant FileItemData::data(int role) const
             return sortInfo->isWriteable();
         return true;
     case kItemFileIsDirRole:
-        if (info)
-            return info->isAttributes(OptInfoType::kIsDir);
         if (sortInfo)
             return sortInfo->isDir();
+        if (info)
+            return info->isAttributes(OptInfoType::kIsDir);
         return true;
     case kItemFileCanRenameRole:
         if (info)
@@ -268,10 +268,10 @@ void FileItemData::setDepth(const int8_t depth)
 
 bool FileItemData::isDir() const
 {
-    if (info)
-        return info->isAttributes(OptInfoType::kIsDir);
     if (sortInfo)
         return sortInfo->isDir();
+    if (info)
+        return info->isAttributes(OptInfoType::kIsDir);
 
     return false;
 }
