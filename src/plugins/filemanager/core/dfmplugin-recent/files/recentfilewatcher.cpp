@@ -149,7 +149,7 @@ void RecentFileWatcher::onFileAttributeChanged(const QUrl &url)
 void RecentFileWatcher::onFileRename(const QUrl &oldUrl, const QUrl &newUrl)
 {
     Q_UNUSED(newUrl);
-    QUrl newOldUrl = QUrl::fromLocalFile(oldUrl.path());
+    QUrl newOldUrl = getRealUrl(oldUrl);
     newOldUrl.setScheme(RecentHelper::scheme());
     removeWatcher(newOldUrl);
     RecentManager::instance()->removeRecentFile(newOldUrl);
