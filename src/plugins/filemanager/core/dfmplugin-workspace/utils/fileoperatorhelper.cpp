@@ -180,6 +180,16 @@ void FileOperatorHelper::cutFiles(const FileView *view)
     if (!fileInfo || !fileInfo->isAttributes(OptInfoType::kIsWritable))
         return;
     QList<QUrl> selectedUrls = view->selectedTreeViewUrlList();
+    // 仅单选时检查选中目录是否可写，与菜单栏只检查焦点文件的设计保持一致
+    if (selectedUrls.size() == 1) {
+        const FileInfoPointer &firstInfo = InfoFactory::create<FileInfo>(selectedUrls.first());
+        // firstInfo 为空时保守拦截剪切，与 copyFiles 的保守策略保持一致
+        if (!firstInfo
+            || (firstInfo->isAttributes(OptInfoType::kIsDir)
+                && !firstInfo->isAttributes(OptInfoType::kIsSymLink)
+                && !firstInfo->isAttributes(OptInfoType::kIsWritable)))
+            return;
+    }
     QList<QUrl> urls {};
     bool ok = UniversalUtils::urlsTransformToLocal(selectedUrls, &urls);
     if (ok && !urls.isEmpty())
