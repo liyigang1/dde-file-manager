@@ -6,16 +6,29 @@
 
 #include <QCoreApplication>
 
+#include <atomic>
 #include <mutex>
-#include <csignal>
 #include <sstream>
 
-#include <execinfo.h>
+#include <csignal>
 #include <cxxabi.h>
 #include <dlfcn.h>
+#include <execinfo.h>
 
 DPF_BEGIN_NAMESPACE
 namespace backtrace {
+
+namespace {
+
+std::atomic<CrashHook> g_crashHook { nullptr };
+static_assert(decltype(g_crashHook)::is_always_lock_free, "must be lock-free for signal-safety");
+
+}   // namespace
+
+void setCrashHook(CrashHook hook)
+{
+    g_crashHook.store(hook, std::memory_order_release);
+}
 
 /*!
  * \brief demangle ABI-mandated entry point in the
@@ -83,6 +96,14 @@ static void stackTraceHandler(int sig)
 {
     // reset to default handler
     signal(sig, SIG_DFL);
+
+    // 先调注册的 crash hook（如有），必须 async-signal-safe。
+    // 仅崩溃类信号触发；SIGINT/SIGTERM 等用户主动信号不算。
+    if (sig == SIGSEGV || sig == SIGBUS || sig == SIGABRT || sig == SIGFPE || sig == SIGILL) {
+        if (auto hook = g_crashHook.load(std::memory_order_acquire))
+            hook(sig);
+    }
+
     qCCritical(logDPF, "Received signal %d (%s)\n", sig, strsignal(sig));
 
     QString head;

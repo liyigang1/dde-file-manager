@@ -8,6 +8,7 @@
 #include <dfm-framework/dfm_framework_global.h>
 #include <dfm-framework/lifecycle/pluginmetaobject.h>
 
+#include <QList>
 #include <QQueue>
 #include <QStringList>
 #include <QPluginLoader>
@@ -41,7 +42,7 @@ class PluginManagerPrivate : public QSharedData
     bool allPluginsInitialized { false };
     bool allPluginsStarted { false };
     std::function<bool(const QString &)> lazyPluginFilter;
-    std::function<bool(const QString &)> blackListFilter;
+    QList<std::function<bool(const QString &)>> blackListFilters;
 
 public:
     explicit PluginManagerPrivate(PluginManager *qq);

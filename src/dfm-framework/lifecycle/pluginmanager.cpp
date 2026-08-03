@@ -44,7 +44,7 @@ void PluginManager::setLazyLoadFilter(std::function<bool(const QString &)> filte
 
 void PluginManager::setBlackListFilter(std::function<bool(const QString &)> filter)
 {
-    d->blackListFilter = filter;
+    d->blackListFilters.append(filter);
 }
 
 PluginMetaObjectPointer PluginManager::pluginMetaObj(const QString &pluginName, const QString version) const

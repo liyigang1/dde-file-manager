@@ -5,6 +5,7 @@
 #include "config.h"   //cmake
 #include "singleapplication.h"
 #include "commandparser.h"
+#include "safemode.h"
 
 #include "tools/upgrade/builtininterface.h"
 
@@ -15,6 +16,7 @@
 #include <dfm-base/base/configs/dconfig/dconfigmanager.h>
 
 #include <dfm-framework/dpf.h>
+#include <dfm-framework/backtrace/backtrace.h>
 
 #include <DApplicationSettings>
 #include <DSysInfo>
@@ -158,10 +160,18 @@ static bool pluginsLoad()
 #endif
 
     qCInfo(logAppFileManager) << "Using plugins dir:" << pluginsDirs;
+
+    bool enableHeadless { DConfigManager::instance()->value(kDefaultCfgPath, "dfm.headless", false).toBool() };
+
+    // headless 守护进程模式不弹通知，但仍需拉黑过滤
+    if (enableHeadless && CommandParser::instance().isSet("d"))
+        qApp->setProperty("dfm_headless", true);
+
+    // 安全模式：app 内模块一站式判定（计数判定 + 白名单过滤 + 通知）
+    safemode::applyCrashBlacklist();
     DPF_NAMESPACE::LifeCycle::initialize({ kFmPluginInterface, kCommonPluginInterface }, pluginsDirs, buildBlackNames());
 
     // disbale lazy load if enbale headless
-    bool enableHeadless { DConfigManager::instance()->value(kDefaultCfgPath, "dfm.headless", false).toBool() };
     if (enableHeadless && CommandParser::instance().isSet("d"))
         qCDebug(logAppFileManager) << "hot launch";
     else
@@ -343,6 +353,7 @@ int main(int argc, char *argv[])
                                                            "and other useful functions."));
     a.setAttribute(Qt::AA_UseHighDpiPixmaps);
     DPF_NAMESPACE::backtrace::installStackTraceHandler();
+    safemode::installCrashCounter();   // 注入崩溃计数写入到 framework signal handler
 
     CommandParser::instance().process();
     qCWarning(logAppFileManager) << "App version: " << BUILD_VERSION;
@@ -396,14 +407,11 @@ int main(int argc, char *argv[])
         qCWarning(logAppFileManager) << "socket over ------ ";
         ::_exit(0);
     }
-
-    qCWarning(logAppFileManager) << " --- app start --- pid = " << a.applicationPid();
     int ret { a.exec() };
     a.closeServer();
     timer.disconnect();
     timer.stop();
     DPF_NAMESPACE::LifeCycle::shutdownPlugins();
-    qCWarning(logAppFileManager) << " shutdownPlugins over";
 
     bool enableHeadless { DConfigManager::instance()->value(kDefaultCfgPath, "dfm.headless", false).toBool() };
     if (sigtermReceived)

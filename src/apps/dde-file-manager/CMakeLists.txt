@@ -30,14 +30,17 @@ find_package(Dtk COMPONENTS Widget REQUIRED)
 
 add_executable(${PROJECT_NAME} ${SRCS})
 
+include(${CMAKE_SOURCE_DIR}/src/apps/DFMAppCommon.cmake)
+dfm_apply_app_safemode_to_target(${PROJECT_NAME})
+
 target_include_directories(${PROJECT_NAME} 
     PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR}
     ${DtkWidget_INCLUDE_DIRS}
     )
 
-target_link_libraries(
-    ${PROJECT_NAME}
+target_link_libraries(${PROJECT_NAME}
+    PRIVATE
     Qt5::Widgets
     Qt5::Network
     DFM::base
@@ -63,4 +66,3 @@ install(DIRECTORY assets/dde-file-manager DESTINATION share/deepin-manual/manual
 
 # translation
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/translations DESTINATION share/${PROJECT_NAME} FILES_MATCHING PATTERN "*.qm")
-

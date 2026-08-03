@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "config.h"   //cmake
+#include "safemode.h"
 
 #include <DApplication>
 #include <QDir>
@@ -15,6 +16,7 @@
 #include <dfm-base/utils/signalhandler.h>
 
 #include <dfm-framework/dpf.h>
+#include <dfm-framework/backtrace/backtrace.h>
 
 #include <csignal>
 
@@ -93,7 +95,7 @@ static bool blackListFilter(const QString &name)
     if (kBlackNames.contains(name))
         return true;
     static const auto &kAllNames {
-        DFMBASE_NAMESPACE::Plugins::Utils::filemanagerAllPlugins()
+        DFMBASE_NAMESPACE::Plugins::Utils::filedialogAllPlugins()
     };
 
     {
@@ -105,7 +107,7 @@ static bool blackListFilter(const QString &name)
             return false;
     }
 
-    if (!kAllNames.contains(name) && (name != kDialogCorePluginName))
+    if (!kAllNames.contains(name))
         return true;
     return false;
 }
@@ -137,6 +139,8 @@ static bool pluginsLoad()
                                          pluginsDirs);
     DPF_NAMESPACE::LifeCycle::setLazyloadFilter(lazyLoadFilter);
     DPF_NAMESPACE::LifeCycle::setBlackListFilter(blackListFilter);
+
+    safemode::applyCrashBlacklist();
 
     qCInfo(logAppDialogWayland) << "Depend library paths:" << DApplication::libraryPaths();
     qCInfo(logAppDialogWayland) << "Load plugin paths: " << dpf::LifeCycle::pluginPaths();
@@ -196,6 +200,7 @@ int main(int argc, char *argv[])
     signalHandler->watchSignal(SIGTERM);
 
     DPF_NAMESPACE::backtrace::installStackTraceHandler();
+    safemode::installCrashCounter();
 
     if (!pluginsLoad()) {
         qCCritical(logAppDialogWayland) << "Load pugin failed!";

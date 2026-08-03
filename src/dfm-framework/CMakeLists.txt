@@ -47,6 +47,7 @@ add_library(DFM::framework ALIAS ${BIN_NAME})
 target_compile_definitions(${BIN_NAME}
     PRIVATE VERSION="${CMAKE_PROJECT_VERSION}"
     PRIVATE DPF_INTERNAL_USE=1
+    PRIVATE DPF_FULLSIG_STRACE_ENABLE
     )
 
 # install dev

@@ -40,6 +40,13 @@ inline constexpr std::initializer_list<const char *> kFileManager {
 };
 }   // namespace Edge
 
+namespace Desktop {
+inline constexpr std::initializer_list<const char *> kAll {
+    "ddplugin-core", "ddplugin-canvas", "ddplugin-organizer",
+    "ddplugin-filemonitor", "ddplugin-background", "ddplugin-wallpapersetting"
+};
+}   // namespace Desktop
+
 namespace Utils {
 inline QStringList filemanagerCorePlugins()
 {
@@ -54,6 +61,20 @@ inline QStringList filemanagerAllPlugins()
     QStringList result { filemanagerCorePlugins() };
     std::copy(Plugins::Edge::kCommon.begin(), Plugins::Edge::kCommon.end(), std::back_inserter(result));
     std::copy(Plugins::Edge::kFileManager.begin(), Plugins::Edge::kFileManager.end(), std::back_inserter(result));
+    return result;
+}
+inline QStringList filedialogAllPlugins()
+{
+    QStringList result { filemanagerAllPlugins() };
+    result << "filedialogplugin-core";
+    return result;
+}
+inline QStringList desktopAllPlugins()
+{
+    QStringList result;
+    std::copy(Plugins::Core::kCommon.begin(), Plugins::Core::kCommon.end(), std::back_inserter(result));
+    std::copy(Plugins::Edge::kCommon.begin(), Plugins::Edge::kCommon.end(), std::back_inserter(result));
+    std::copy(Plugins::Desktop::kAll.begin(), Plugins::Desktop::kAll.end(), std::back_inserter(result));
     return result;
 }
 }   // namespace Utils

@@ -6,6 +6,7 @@
 
 #include "config.h"   //cmake
 #include "tools/upgrade/builtininterface.h"
+#include "safemode.h"
 
 #include <dfm-base/base/configs/dconfig/dconfigmanager.h>
 #include <dfm-base/utils/sysinfoutils.h>
@@ -16,6 +17,7 @@
 #include <dfm-base/dfm_global_defines.h>
 
 #include <dfm-framework/dpf.h>
+#include <dfm-framework/backtrace/backtrace.h>
 
 #include <DApplication>
 #include <DMainWindow>
@@ -102,6 +104,8 @@ static bool pluginsLoad()
         }
     }
 #endif
+
+safemode::applyCrashBlacklist();
     DPF_NAMESPACE::LifeCycle::initialize({ kDesktopPluginInterface, kCommonPluginInterface }, pluginsDirs, blackNames, kLazyLoadPluginNames);
 
     qCInfo(logAppDesktop) << "Depend library paths:" << DApplication::libraryPaths();
@@ -285,6 +289,7 @@ int main(int argc, char *argv[])
     }
 
     DPF_NAMESPACE::backtrace::installStackTraceHandler();
+    safemode::installCrashCounter();
     autoReleaseMemory();
 
     qCInfo(logAppDesktop) << "start desktop " << a.applicationVersion() << "pid" << getpid() << "parent id" << getppid()

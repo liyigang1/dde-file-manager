@@ -25,6 +25,9 @@ find_package(Dtk COMPONENTS Widget REQUIRED)
 
 add_executable(${PROJECT_NAME} ${SRCS})
 
+include(${CMAKE_SOURCE_DIR}/src/apps/DFMAppCommon.cmake)
+dfm_apply_app_safemode_to_target(${PROJECT_NAME})
+
 target_include_directories(${PROJECT_NAME}
     PRIVATE
         ${CMAKE_CURRENT_BINARY_DIR}
@@ -32,8 +35,8 @@ target_include_directories(${PROJECT_NAME}
         ${Qt5DBus_INCLUDE_DIRS}
 )
 
-target_link_libraries(
-    ${PROJECT_NAME}
+target_link_libraries(${PROJECT_NAME}
+    PRIVATE
     DFM::base
     DFM::framework
     Qt5::Widgets
