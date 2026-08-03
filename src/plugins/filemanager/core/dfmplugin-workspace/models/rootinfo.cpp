@@ -409,6 +409,23 @@ void RootInfoWorker::removeChildren(const QSet<QUrl> &urlList)
             return;
         auto url = fileUrl;
         url.setPath(url.path());
+
+        // 优化：先检查 childrenUrlList 是否已包含此 URL，命中则直接使用 sourceDataList
+        // 中缓存的 SortInfo，避免创建 FileInfo 的同步 I/O。
+        childIndex = childrenUrlList.indexOf(url);
+        if (childIndex >= 0 && childIndex < childrenUrlList.length()) {
+            bool isDir = sourceDataList.at(childIndex)->isDir();
+            if (isDir) {
+                WatcherCache::instance().removeCacheWatcherByParent(url);
+                emit requestCloseTab(url);
+            }
+            removeUrls.append(url);
+            childrenUrlList.removeAt(childIndex);
+            removeChildren.append(sourceDataList.takeAt(childIndex));
+            return;
+        }
+
+        // 未命中缓存，回退到创建 FileInfo 获取真实 URL
         auto child = fileInfo(url);
         if (!child)
             return;
