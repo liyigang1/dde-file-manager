@@ -329,7 +329,7 @@ QList<QUrl> ClipBoard::clipboardFileUrlList() const
  */
 ClipBoard::ClipboardAction ClipBoard::clipboardAction() const
 {
-    if (!GlobalData::readFirstOvered.load(std::memory_order_release)){
+    if (!GlobalData::readFirstOvered.load(std::memory_order_acquire)){
         const_cast<ClipBoard*>(this)->readFirstClipboard();
     }
     QMutexLocker lk(&GlobalData::clipboardFileUrlsMutex);
@@ -373,7 +373,7 @@ void ClipBoard::replaceClipboardUrl(const QUrl &oldUrl, const QUrl &newUrl)
 
 void ClipBoard::readFirstClipboard()
 {
-    GlobalData::readFirstOvered.store(true, std::memory_order_acquire);
+    GlobalData::readFirstOvered.store(true, std::memory_order_release);
     QStringList mime;
     if(GlobalData::isX11 && !SysInfoUtils::isOpenAsAdmin()) {
         static bool first = false;
@@ -382,6 +382,8 @@ void ClipBoard::readFirstClipboard()
         first = true;
         // flm arm open as admin will crush when use getFirstMimeTypesByX11
         mime = getFirstMimeTypesByX11();
+        if (mime.isEmpty())
+            mime = qApp->clipboard()->mimeData()->formats();
     } else {
         mime = qApp->clipboard()->mimeData()->formats();
     }
@@ -455,6 +457,10 @@ QList<QUrl> ClipBoard::getUrlsByX11()
     }
     //使用x11创建一个窗口去阻塞获取URl
     Display *display = XOpenDisplay(nullptr);
+    if (!display) {
+        qCWarning(logDFMBase) << "getUrlsByX11: XOpenDisplay failed, XWayland may be unavailable";
+        return QList<QUrl>();
+    }
     unsigned long color = BlackPixel(display, DefaultScreen(display));
     Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0, 1, 1, 0, color, color);
 
@@ -577,6 +583,10 @@ QStringList ClipBoard::getFirstMimeTypesByX11()
 {
     //使用x11创建一个窗口去阻塞获取URl
     Display *display = XOpenDisplay(nullptr);
+    if (!display) {
+        qCWarning(logDFMBase) << "getFirstMimeTypesByX11: XOpenDisplay failed, XWayland may be unavailable";
+        return {};
+    }
     unsigned long color = BlackPixel(display, DefaultScreen(display));
     Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0, 1, 1, 0, color, color);
 
