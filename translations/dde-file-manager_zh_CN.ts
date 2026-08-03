@@ -30,7 +30,7 @@
 <context>
     <name>DesktopMain</name>
     <message>
-        <location filename="../src/apps/dde-desktop/main.cpp" line="283"/>
+        <location filename="../src/apps/dde-desktop/main.cpp" line="288"/>
         <source>Desktop</source>
         <translation>桌面</translation>
     </message>
@@ -8115,6 +8115,28 @@ You need to upgrade this vault to continue using it.</source>
         <location filename="../src/plugins/common/dfmplugin-preview/pluginpreviews/music-preview/musicmessageview.cpp" line="138"/>
         <source>unknown album</source>
         <translation>未知专辑</translation>
+    </message>
+</context>
+<context>
+    <name>PluginBlackList</name>
+    <message>
+        <location filename="../src/apps/common/safemode/pluginblacklist.cpp" line="380"/>
+        <source>Crash-disabled plugins</source>
+        <translation>因崩溃被禁用的插件</translation>
+    </message>
+    <message>
+        <location filename="../src/apps/common/safemode/pluginblacklist.cpp" line="361"/>
+        <source>Plugin "%1" caused repeated file manager crashes and has been temporarily disabled. It will auto-recover after the plugin is updated.</source>
+        <translation>插件“%1”导致文件管理器反复崩溃,现已被暂时禁用。插件更新后将自动恢复。</translation>
+    </message>
+    <message>
+        <location filename="../src/apps/common/safemode/pluginblacklist.cpp" line="366"/>
+        <source>The following plugins caused repeated file manager crashes and have been temporarily disabled:
+%1
+They will auto-recover after being updated.</source>
+        <translation>以下插件导致文件管理器反复崩溃,现已被暂时禁用:
+%1
+这些插件将在更新后自动恢复。</translation>
     </message>
 </context>
 </TS>

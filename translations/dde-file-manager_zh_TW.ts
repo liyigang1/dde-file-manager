@@ -30,7 +30,7 @@
 <context>
     <name>DesktopMain</name>
     <message>
-        <location filename="../src/apps/dde-desktop/main.cpp" line="283"/>
+        <location filename="../src/apps/dde-desktop/main.cpp" line="288"/>
         <source>Desktop</source>
         <translation>桌面</translation>
     </message>
@@ -8115,6 +8115,28 @@ You need to upgrade this vault to continue using it.</source>
         <location filename="../src/plugins/common/dfmplugin-preview/pluginpreviews/music-preview/musicmessageview.cpp" line="138"/>
         <source>unknown album</source>
         <translation>未知專輯</translation>
+    </message>
+</context>
+<context>
+    <name>PluginBlackList</name>
+    <message>
+        <location filename="../src/apps/common/safemode/pluginblacklist.cpp" line="380"/>
+        <source>Crash-disabled plugins</source>
+        <translation>因崩潰而被停用的外掛程式</translation>
+    </message>
+    <message>
+        <location filename="../src/apps/common/safemode/pluginblacklist.cpp" line="361"/>
+        <source>Plugin "%1" caused repeated file manager crashes and has been temporarily disabled. It will auto-recover after the plugin is updated.</source>
+        <translation>外掛程式「%1」導致檔案管理員重複崩潰,現已被暫時停用。外掛程式更新後將自動恢復。</translation>
+    </message>
+    <message>
+        <location filename="../src/apps/common/safemode/pluginblacklist.cpp" line="366"/>
+        <source>The following plugins caused repeated file manager crashes and have been temporarily disabled:
+%1
+They will auto-recover after being updated.</source>
+        <translation>以下外掛程式導致檔案管理員重複崩潰,現已被暫時停用:
+%1
+這些外掛程式將在更新後自動恢復。</translation>
     </message>
 </context>
 </TS>
