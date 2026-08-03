@@ -897,7 +897,8 @@ Qt::DropAction SideBarView::canDropMimeData(SideBarItem *item, const QMimeData *
     }
 
     for (const QUrl &url : urls) {
-        if (UniversalUtils::urlEquals(targetItemUrl, UrlRoute::urlParent(url)))
+        if (UniversalUtils::urlEquals(targetItemUrl, UrlRoute::urlParent(url))
+            || (FileUtils::isTrashFile(targetItemUrl) && FileUtils::isTrashFile(url)))
             return Qt::IgnoreAction;
 
         auto fileInfo = InfoFactory::create<FileInfo>(url);
@@ -929,14 +930,22 @@ Qt::DropAction SideBarView::canDropMimeData(SideBarItem *item, const QMimeData *
         action = Qt::LinkAction;
     }
 
+    // Use the transformed local URLs from mimeData for isSameDevice comparison.
+    // urlsForDragEvent holds the original scheme URLs (e.g. trash:///) which
+    // always differ in scheme from the file:/// target, causing isSameDevice
+    // to return false and incorrectly downgrading MoveAction to CopyAction.
+    // mimeData->urls() contains the already-transformed local file:/// URLs.
+    const QList<QUrl> &mimeUrls = data->urls();
+    const QUrl &sourceUrl = mimeUrls.isEmpty() ? urls.first() : mimeUrls.first();
+
     if (qApp->keyboardModifiers() == Qt::AltModifier) {
         action = Qt::MoveAction;
     } else if (qApp->queryKeyboardModifiers() == Qt::ControlModifier) {
         if (action == Qt::MoveAction)
             action = Qt::CopyAction;
-    } else if (FileUtils::isSameDevice(urls.first(), targetItemUrl)) {
+    } else if (FileUtils::isSameDevice(sourceUrl, targetItemUrl)) {
         action = Qt::MoveAction;
-    } else if (action == Qt::MoveAction && !FileUtils::isSameDevice(urls.first(), targetItemUrl)) {
+    } else if (action == Qt::MoveAction && !FileUtils::isSameDevice(sourceUrl, targetItemUrl)) {
         action = Qt::CopyAction;
     }
 
