@@ -62,6 +62,18 @@ bool TextPreview::setFileUrl(const QUrl &url)
     char *buf = new char[static_cast<unsigned long>(len)];
     device.seekg(0, ios::beg).read(buf, static_cast<streamsize>(len));
     device.close();
+    // 拒绝将 ZIP 容器格式的压缩归档(如 XPS/OXPS)当作纯文本预览
+    // 这类文件被误判为 text/* 时直接读取压缩二进制会显示乱码
+    if (len >= 4
+        && static_cast<unsigned char>(buf[0]) == 0x50
+        && static_cast<unsigned char>(buf[1]) == 0x4B
+        && static_cast<unsigned char>(buf[2]) == 0x03
+        && static_cast<unsigned char>(buf[3]) == 0x04) {
+        fmInfo() << "Text Preview: skip zip-based archive, not plain text:" << url;
+        delete[] buf;
+        buf = nullptr;
+        return false;
+    }
     bool ok {false};
     QString fileec = DTK_NAMESPACE::DCORE_NAMESPACE::DTextEncoding::detectFileEncoding(url.path(), &ok);
     std::string strBuf(buf, static_cast<unsigned long>(len));
