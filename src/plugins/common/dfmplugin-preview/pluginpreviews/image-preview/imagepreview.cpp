@@ -13,6 +13,7 @@
 #include <QProcess>
 #include <QMimeType>
 #include <QLabel>
+#include <QFont>
 #include <QFileInfo>
 #include <QMimeData>
 
@@ -65,9 +66,14 @@ void ImagePreview::initialize(QWidget *window, QWidget *statusBar)
     Q_UNUSED(window)
 
     messageStatusBar = new QLabel(statusBar);
-    messageStatusBar->setStyleSheet("QLabel{font-family: Helvetica;\
-                                   font-size: 12px;\
-                                   font-weight: 300;}");
+    // 不使用 setStyleSheet——stylesheet 会阻断 DTK 调色板随主题更新，
+    // 导致深色模式下分辨率文字颜色不随主题变化（卡在白色）。
+    // 改用 QFont 保留调色板传播，同时保留原有的 Helvetica + Light 字重视觉规格。
+    QFont statusBarFont = messageStatusBar->font();
+    statusBarFont.setFamily("Helvetica");
+    statusBarFont.setWeight(QFont::Light);   // Qt5: Light=25, 对应 CSS font-weight:300
+    statusBarFont.setPixelSize(12);
+    messageStatusBar->setFont(statusBarFont);
     messageStatusBar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     messageStatusBar->setAlignment(Qt::AlignCenter);
     messageStatusBar->show();
