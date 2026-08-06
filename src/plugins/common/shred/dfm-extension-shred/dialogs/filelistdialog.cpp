@@ -30,12 +30,8 @@ void FileListDialog::initUi()
     setTitle(title);
     setMessage(message);
 
-    QListWidget *fileList = new QListWidget(this);
-    fileList->setStyleSheet("QListWidget { \
-        background-color: white; \
-        border-radius: 8px; \
-        padding: 5px; \
-    }");
+    fileList = new DListWidget(this);
+    fileList->setUniformItemSizes(true);
 
     for (int i = 0; i < filePaths.size(); ++i) {
         QIcon icon;

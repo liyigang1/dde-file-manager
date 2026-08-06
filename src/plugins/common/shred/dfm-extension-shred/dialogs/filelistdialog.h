@@ -6,6 +6,7 @@
 #define FILELISTDIALOG_H
 
 #include <DDialog>
+#include <DListWidget>
 
 namespace dfm_extenison_shred {
 class FileListDialog : public DTK_WIDGET_NAMESPACE::DDialog
@@ -26,6 +27,7 @@ private:
     void initConnect();
 
     QStringList filePaths;
+    DTK_WIDGET_NAMESPACE::DListWidget *fileList { nullptr };
 
 };
 }
