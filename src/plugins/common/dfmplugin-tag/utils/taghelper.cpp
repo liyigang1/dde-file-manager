@@ -281,9 +281,9 @@ void TagHelper::crumbEditInputFilter(DCrumbEdit *edit)
     QString srcTcxt = edit->toPlainText().remove(QChar::ObjectReplacementCharacter);
     QRegExp rx("[\\\\/\':\\*\\?\"<>|%&]");
     if (!srcTcxt.isEmpty() && srcTcxt.contains(rx)) {
-        edit->textCursor().document()->setPlainText(srcTcxt.remove(rx));
         const auto &tagsColors = TagManager::instance()->getTagsColor(edit->crumbList());
         edit->setProperty("updateCrumbsColor", true);
+        edit->textCursor().document()->setPlainText(srcTcxt.remove(rx));
 
         for (auto it = tagsColors.begin(); it != tagsColors.end(); ++it) {
             DCrumbTextFormat format = edit->makeTextFormat();
