@@ -22,10 +22,12 @@ public:
     QPushButton *preButton() const;
     QPushButton *nextButton() const;
     QPushButton *openButton() const;
+    QWidget *navButton() const;
 
 private:
     QLabel *previewTitle { nullptr };
 
+    QWidget *navBtn { nullptr };
     QPushButton *preBtn { nullptr };
     QPushButton *nextBtn { nullptr };
     QPushButton *openBtn { nullptr };

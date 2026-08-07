@@ -40,13 +40,21 @@ FilePreviewDialogStatusBar::FilePreviewDialogStatusBar(QWidget *parent)
     openBtn->setMinimumWidth(60);
     openBtn->setShortcut(QKeySequence::Open);
 
+    navBtn = new QWidget(this);
+    navBtn->setObjectName("NavButtons");
+    QHBoxLayout *navLayout = new QHBoxLayout(navBtn);
+    navLayout->setContentsMargins(0, 0, 0, 0);
+    navLayout->setSpacing(0);
+    navLayout->addWidget(openBtn);
+    navBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+
     QHBoxLayout *layout = new QHBoxLayout(this);
 
     layout->setContentsMargins(10, 10, 10, 10);
     layout->addWidget(preBtn);
     layout->addWidget(nextBtn);
-    layout->addWidget(previewTitle);
-    layout->addWidget(openBtn, 0, Qt::AlignRight);
+    layout->addWidget(previewTitle, 0, Qt::AlignLeft);
+    layout->addWidget(navBtn, 0, Qt::AlignRight);
 
     setLayout(layout);
 }
@@ -69,4 +77,9 @@ QPushButton *FilePreviewDialogStatusBar::nextButton() const
 QPushButton *FilePreviewDialogStatusBar::openButton() const
 {
     return openBtn;
+}
+
+QWidget *FilePreviewDialogStatusBar::navButton() const
+{
+    return navBtn;
 }

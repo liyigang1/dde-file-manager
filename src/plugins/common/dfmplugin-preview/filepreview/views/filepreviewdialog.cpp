@@ -340,8 +340,10 @@ void FilePreviewDialog::switchToPage(int index)
 
     static_cast<QVBoxLayout *>(layout())->insertWidget(0, view->contentWidget());
 
-    if (QWidget *w = view->statusBarWidget())
-        static_cast<QHBoxLayout *>(statusBar->layout())->insertWidget(3, w, 0, view->statusBarWidgetAlignment());
+    if (QWidget *w = view->statusBarWidget()) {
+        int idx = static_cast<QHBoxLayout *>(statusBar->layout())->indexOf(statusBar->navButton());
+        static_cast<QHBoxLayout *>(statusBar->layout())->insertWidget(idx, w, 0, view->statusBarWidgetAlignment());
+    }
 
     separator->setVisible(view->showStatusBarSeparator());
     preview = view;
