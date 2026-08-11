@@ -14,6 +14,20 @@
 
 namespace dfmplugin_workspace {
 
+class FileMenu : public DTK_WIDGET_NAMESPACE::DMenu {
+public:
+    explicit FileMenu(QWidget *parent = nullptr) :
+        DTK_WIDGET_NAMESPACE::DMenu(parent) {}
+    ~FileMenu() override {}
+protected:
+    void paintEvent(QPaintEvent *event) override {
+        DTK_WIDGET_NAMESPACE::DMenu::paintEvent(event);
+        auto *widget = qobject_cast<QWidget *>(parent());
+        if (widget && !widget->updatesEnabled())
+            widget->setUpdatesEnabled(true);
+    }
+};
+
 class FileView;
 class FileViewMenuHelper : public QObject
 {
@@ -21,8 +35,8 @@ class FileViewMenuHelper : public QObject
 public:
     explicit FileViewMenuHelper(FileView *view = nullptr);
     static bool disableMenu();
-    void showEmptyAreaMenu();
-    void showNormalMenu(const QModelIndex &index, const Qt::ItemFlags &indexFlags);
+    void showEmptyAreaMenu(const bool disableViewUpdates = false);
+    void showNormalMenu(const QModelIndex &index, const Qt::ItemFlags &indexFlags, const bool disableViewUpdates = false);
 
     void setMenuScene(const QString &scene);
     void setWaitCursor();

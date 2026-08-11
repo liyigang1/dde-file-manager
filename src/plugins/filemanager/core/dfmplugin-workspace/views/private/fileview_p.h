@@ -91,6 +91,7 @@ class FileViewPrivate
     std::atomic_bool isShowSmbMountError { false };
     QList<QUrl> cacheSelectedUrls;
     QModelIndex dragUpdate;
+    bool disableViewUpdates { false };   // 右键菜单期间是否禁用视图更新，由 mousePressEvent 设置、contextMenuEvent 读取并重置
 
     explicit FileViewPrivate(FileView *qq);
     int iconModeColumnCount(int itemWidth = 0) const;

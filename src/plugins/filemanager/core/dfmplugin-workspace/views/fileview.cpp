@@ -37,6 +37,7 @@
 #include <dfm-base/utils/universalutils.h>
 #include <dfm-base/utils/networkutils.h>
 #include <dfm-base/utils/fileutils.h>
+#include <dfm-base/utils/finallyutil.h>
 #include <dfm-base/utils/dialogmanager.h>
 #include <dfm-base/widgets/filemanagerwindowsmanager.h>
 #include <dfm-base/base/configs/dconfig/dconfigmanager.h>
@@ -1400,12 +1401,18 @@ void FileView::mousePressEvent(QMouseEvent *event)
     }
     case Qt::RightButton: {
         bool isEmptyArea = d->fileViewHelper->isEmptyArea(event->pos());
-
+        // 只要选中有变化就不能设置view的disableupdate
+        d->disableViewUpdates = true;
+        const auto selectIndex = selectedIndexes();
         if (!isEmptyArea) {
             const QModelIndex &index = indexAt(event->pos());
-            if (selectedIndexes().isEmpty() || !selectedIndexes().contains(index)) {
+            if (selectIndex.isEmpty() || !selectIndex.contains(index)) {
+                d->disableViewUpdates = false;
                 setCurrentIndex(index);
             }
+        } else {
+            d->disableViewUpdates = selectIndex.isEmpty();
+            clearSelection();
         }
 
         break;
@@ -1705,6 +1712,10 @@ void FileView::keyboardSearch(const QString &search)
 
 void FileView::contextMenuEvent(QContextMenuEvent *event)
 {
+    FinallyUtil resetFlag([this]{
+        d->disableViewUpdates = false;   // RAII 保证所有退出路径重置标志，避免键盘触发路径读取陈旧值
+    });
+
     // if the left btn is pressed and the rect large enough, means the view state is draggingSelectState.
     // and don‘t show menu in the draggingSelectState.
     if (d->mouseLeftPressed && (abs(d->mouseMoveRect.width()) > kMinMoveLenght || abs(d->mouseMoveRect.height()) > kMinMoveLenght))
@@ -1718,31 +1729,31 @@ void FileView::contextMenuEvent(QContextMenuEvent *event)
     if (FileViewMenuHelper::disableMenu())
         return;
 
-    d->viewMenuHelper->setWaitCursor();
     const QModelIndex &index = indexAt(event->pos());
     if (itemDelegate()->editingIndex().isValid() && itemDelegate()->editingIndex() == index)
         setFocus(Qt::FocusReason::OtherFocusReason);
+
     if (d->fileViewHelper->isEmptyArea(event->pos())) {
         BaseItemDelegate *de = itemDelegate();
         if (de)
             de->hideNotEditingIndexWidget();
-        clearSelection();
+        clearSelection();   // 兼容键盘触发路径（Menu 键 / Shift+F10），鼠标路径为 no-op
 
-        d->viewMenuHelper->showEmptyAreaMenu();
+        d->viewMenuHelper->showEmptyAreaMenu(d->disableViewUpdates);
     } else {
         if (!isSelected(index)) {
             itemDelegate()->hideNotEditingIndexWidget();
             clearSelection();
 
             if (!index.isValid()) {
-                d->viewMenuHelper->showEmptyAreaMenu();
+                d->viewMenuHelper->showEmptyAreaMenu(d->disableViewUpdates);
                 d->viewMenuHelper->reloadCursor();
                 return;
             }
 
             selectionModel()->select(index, QItemSelectionModel::Select);
         }
-        d->viewMenuHelper->showNormalMenu(index, model()->flags(index));
+        d->viewMenuHelper->showNormalMenu(index, model()->flags(index), d->disableViewUpdates);
     }
 }
 
