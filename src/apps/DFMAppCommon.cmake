@@ -20,6 +20,12 @@ function(dfm_apply_app_safemode_to_target target_name)
     target_include_directories(${target_name} PRIVATE
         ${CMAKE_SOURCE_DIR}/src/apps/common/safemode
     )
+    # pluginblacklist.cpp 的 resolvePluginPath() 通过 #ifdef EXTENSIONS_PATH 搜索第三方扩展
+    # 目录以做哈希比对自动恢复；但 app 层的 config.h 不含该宏（仅 dfmplugin-utils 定义），
+    # 导致扩展插件更新后无法被定位、自动恢复失效。此处显式注入，与 dfmplugin-utils 取值一致。
+    target_compile_definitions(${target_name} PRIVATE
+        EXTENSIONS_PATH="${DFM_PLUGIN_DIR}/extensions"
+    )
     # DBus: pluginblacklist.cpp 的 showNotification 用 QDBusMessage。
     # dl: pluginblacklist.cpp 的 dladdr/backtrace 归因。
     target_link_libraries(${target_name} PRIVATE
