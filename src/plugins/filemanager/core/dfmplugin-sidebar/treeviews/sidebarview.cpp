@@ -164,8 +164,10 @@ void SideBarViewPrivate::expandItem(const QModelIndex &index, const QList<QUrl> 
 
 void SideBarViewPrivate::onExpandableChanged()
 {
-    if (SideBarHelper::partitionExpandable())
+    if (SideBarHelper::partitionExpandable()) {
+        q->viewport()->update();
         return;
+    }
 
     fmDebug() << "Partition expansion is disabled";
     // 遍历所有分区项，如果已展开则折叠
@@ -201,6 +203,8 @@ void SideBarViewPrivate::onExpandableChanged()
             }
         }
     }
+
+    q->viewport()->update();
 }
 
 void SideBarViewPrivate::expandPartitionItem(const QModelIndex &index, const QUrl &url)
