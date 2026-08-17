@@ -142,7 +142,7 @@ void OptionButtonBox::onUrlChanged(const QUrl &url)
             d->treeViewButton->setHidden(state & OptionButtonManager::kHideTreeViewBtn);
 
         d->detailButton->setHidden(state & OptionButtonManager::kHideDetailSpaceBtn);
-        if (d->detailButton->isChecked())
+        if ((state & OptionButtonManager::kHideDetailSpaceBtn) && d->detailButton->isChecked())
             d->detailButton->click();
 
         if (state == OptionButtonManager::kHideAllBtn)
