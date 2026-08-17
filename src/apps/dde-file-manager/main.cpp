@@ -132,6 +132,13 @@ static QStringList buildBlackNames()
         blackNames << "dfmplugin-smbbrowser";
 #endif
 
+    // Bluetooth plugin initializes a synchronous DBus interface to com.deepin.daemon.Bluetooth
+    // on the main thread. In admin mode the process runs on a fresh empty session bus (via pkexec
+    // dbus-launch) where the bluetooth daemon cannot be activated, causing a ~25s DBus activation
+    // timeout that freezes the window. Admin mode is the minimal dfm, so blacklist bluetooth.
+    if (SysInfoUtils::isOpenAsAdmin() && !blackNames.contains("dfmplugin-bluetooth"))
+        blackNames << "dfmplugin-bluetooth";
+
     std::copy_if(disableNames.begin(), disableNames.end(), std::back_inserter(blackNames), [blackNames](const QString &name) {
         return !blackNames.contains(name);
     });

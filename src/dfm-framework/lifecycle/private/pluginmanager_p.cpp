@@ -178,7 +178,7 @@ void PluginManagerPrivate::scanfVirtualPlugin(const QString &fileName,
         QJsonObject &&object { iter->toObject() };
         QString &&name { object.value(kPluginName).toString() };
         if (isBlackListed(name))
-            return;
+            continue;
 
         PluginMetaObjectPointer metaObj(new PluginMetaObject);
         metaObj->d->loader->setFileName(fileName);
