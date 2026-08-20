@@ -227,6 +227,12 @@ void BasicWidget::basicFill(const QUrl &url)
     info->updateAttributes();
     if (!info->canAttributes(CanableInfoType::kCanHidden))
         hideFile->setEnabled(false);
+    else {
+        const QUrl &parentUrl = info->urlOf(UrlInfoType::kParentUrl);
+        FileInfoPointer parentInfo = InfoFactory::create<FileInfo>(parentUrl);
+        if (parentInfo && !parentInfo->isAttributes(OptInfoType::kIsWritable))
+            hideFile->setEnabled(false);
+    }
 
     if (info->isAttributes(OptInfoType::kIsHidden))
         hideFile->setChecked(true);

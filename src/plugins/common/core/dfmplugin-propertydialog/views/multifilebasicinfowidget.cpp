@@ -199,6 +199,15 @@ void MultiFileBasicInfoWidget::setHideState(const QList<QUrl> &urls)
             fmWarning() << "Can not hide or visible the file: " << urls.at(i).path();
             return;
         }
+        else {
+            const QUrl &parentUrl = info->urlOf(UrlInfoType::kParentUrl);
+            FileInfoPointer parentInfo = InfoFactory::create<FileInfo>(parentUrl);
+            if (parentInfo && !parentInfo->isAttributes(OptInfoType::kIsWritable)) {
+                hideFile->setEnabled(false);
+                fmWarning() << "Parent directory is read-only, can not hide or visible the file: " << urls.at(i).path();
+                return;
+            }
+        }
 
         // 属性中的隐藏不管理以'.'开头的文件
         if (info->fileName().startsWith('.')) {
