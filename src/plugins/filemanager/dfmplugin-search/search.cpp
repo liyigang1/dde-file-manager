@@ -142,7 +142,7 @@ void Search::regSearchSettingConfig()
                                                 { { "key", textIndexKey.mid(textIndexKey.lastIndexOf(".") + 1) },
                                                   { "text", tr("Full-Text search") },
                                                   { "type", "checkBoxWidthTextIndex" },
-                                                  { "default", true } });
+                                                  { "default", false } });
 
     SettingBackend::instance()->addSettingAccessor(
         SearchSettings::kFulltextSearch,
