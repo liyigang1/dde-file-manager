@@ -139,6 +139,8 @@ QWidget *ComputerItemDelegate::createEditor(QWidget *parent, const QStyleOptionV
         editor->setCursorPosition(cursorPos);
     });
     connect(editor, &QLineEdit::destroyed, this, [this] {
+        if (!view || !view->model())
+            return;
         view->model()->setData(editingIndex, false, ComputerModel::kItemIsEditingRole);
         editingIndex = QModelIndex();
     });
