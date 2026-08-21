@@ -177,6 +177,8 @@ void TextIndexDBus::cleanup()
     }
 
     StopCurrentTask();
+
+    d->runtime->taskManager()->cleanupTask();
 }
 
 void TextIndexDBus::Init()

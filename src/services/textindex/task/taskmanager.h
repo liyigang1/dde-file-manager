@@ -44,6 +44,7 @@ public:
     bool hasRunningTask() const;
     bool hasQueuedTasks() const;
     void stopCurrentTask();
+    void cleanupTask();
 
     std::optional<IndexTask::Type> currentTaskType() const;
     std::optional<QString> currentTaskPath() const;
@@ -63,7 +64,6 @@ private Q_SLOTS:
     void onTaskFinished(IndexTask::Type type, SERVICETEXTINDEX_NAMESPACE::HandlerResult result);
 
 private:
-    void cleanupTask();
     bool startNextTask();
     bool isFullScanTask(IndexTask::Type type) const;
     bool enqueueCompensationTask(const QStringList &paths, bool silent);

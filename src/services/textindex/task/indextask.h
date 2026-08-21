@@ -10,6 +10,7 @@
 #include "textindexcreator/textindexcreatorservice.h"
 
 #include <QObject>
+#include <QPointer>
 #include <QString>
 
 SERVICETEXTINDEX_BEGIN_NAMESPACE
@@ -87,7 +88,7 @@ private:
     QString m_error;
     QStringList m_currentFileList;
     QHash<QString, QString> m_currentMovedFiles;
-    TextIndexCreatorService *m_extractorService { nullptr };
+    QPointer<TextIndexCreatorService> m_extractorService;
     Status m_status { Status::NotStarted };
     TaskState m_state;
     bool m_indexCorrupted { false };
