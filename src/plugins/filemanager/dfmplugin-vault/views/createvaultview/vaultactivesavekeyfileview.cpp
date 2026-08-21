@@ -89,13 +89,11 @@ void VaultActiveSaveKeyFileView::initUI()
     selectfileSavePathEdit = new DFileChooserEdit(this);
     selectfileSavePathEdit->lineEdit()->setReadOnly(true);
     selectfileSavePathEdit->lineEdit()->setPlaceholderText(tr("Select a path"));
-    filedialog = new DFileDialog(this, QDir::homePath(), QString("recoveryKey.key"));
+    filedialog = new DFileDialog(this, "", QDir::homePath(), { "KEY file(*.key)" });
     filedialog->setAcceptMode(QFileDialog::AcceptMode::AcceptSave);
-    filedialog->setDefaultSuffix(QString("key"));
-    filedialog->setNameFilters({ "KEY file(*.key)" });
-    selectfileSavePathEdit->setDirectoryUrl(QDir::homePath());
+    filedialog->selectFile("recoveryKey.key");
+    filedialog->setDefaultSuffix("key");
     selectfileSavePathEdit->setFileMode(QFileDialog::AnyFile);
-    selectfileSavePathEdit->setNameFilters({ "KEY file(*.key)" });
     selectfileSavePathEdit->setFileDialog(filedialog);
     selectfileSavePathEdit->setEnabled(true);
 
