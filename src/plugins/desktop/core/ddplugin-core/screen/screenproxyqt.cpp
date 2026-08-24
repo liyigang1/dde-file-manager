@@ -13,6 +13,7 @@
 #include <QScreen>
 #include <QApplication>
 #include <QStringList>
+#include <QTimer>
 
 Q_DECLARE_METATYPE(QStringList *)
 
@@ -20,7 +21,12 @@ DFMBASE_USE_NAMESPACE
 
 DDPCORE_USE_NAMESPACE
 
-static bool validPrimaryChanged(const ScreenProxyQt *proxy)
+// 模式切换后抑制冗余 PrimaryChanged 事件的时间窗口（毫秒）
+// 依据：DBus PrimaryChanged 信号在模式切换后通常在数百毫秒内到达，
+// 500ms 足以覆盖信号延迟到达窗口；同时不超过 eventShot 合并等待时长，避免误抑制后续合法事件
+static constexpr int kModeChangedSuppressMs = 500;
+
+static bool validPrimaryChanged(ScreenProxyQt *proxy)
 {
     /*!
      * fix bug65195、bug88250 处理只有一个屏幕时，主屏发生改变的情况
@@ -28,6 +34,13 @@ static bool validPrimaryChanged(const ScreenProxyQt *proxy)
      * 插上HDMI连接线会触发该槽函数，通过dbus获取到主屏的名字是HDMI，通过Qt获取到的也是HDMI，
      * 说明Qt已经从虚拟屏幕转换为真实屏幕，再配合屏幕数量只有1个，来发出屏幕改变事件。
      */
+    // 抑制模式切换后延迟到达的冗余 DBus PrimaryChanged 事件：
+    // 复制模式→单屏时，processEvent 已经通过 onScreenRemoved + primaryScreenChanged 处理了模式变化，
+    // 后续 DBus PrimaryChanged 信号触发的 validPrimaryChanged 是多余的，会导致重复 buildBaseWindow
+    if (proxy->consumeModeChangedRecently()) {
+        return false;
+    }
+
     static int times = 0;
     if (Q_LIKELY(qApp->screens().count() == 1)) {
         // 偶现，通过Qt获取到的屏幕名称可能是虚拟屏幕名称:0.0，需要延迟几百毫秒后才会获取到正确的名称（例如HDMI）
@@ -57,6 +70,16 @@ static bool validPrimaryChanged(const ScreenProxyQt *proxy)
         times = 0;
         return false;
     }
+}
+
+bool ScreenProxyQt::consumeModeChangedRecently()
+{
+    bool v = m_modeChangedRecently;
+    m_modeChangedRecently = false;
+    if (m_modeChangedResetTimer) {
+        m_modeChangedResetTimer->stop();
+    }
+    return v;
 }
 
 ScreenProxyQt::ScreenProxyQt(QObject *parent)
@@ -160,6 +183,11 @@ DisplayMode ScreenProxyQt::displayMode() const
 void ScreenProxyQt::reset()
 {
     Q_ASSERT(qApp->thread() == QThread::currentThread());
+    // 重置模式切换抑制状态，避免 stale 标志在重新初始化后误抑制合法事件
+    m_modeChangedRecently = false;
+    if (m_modeChangedResetTimer) {
+        m_modeChangedResetTimer->stop();
+    }
 
     connect(qApp, &QGuiApplication::screenAdded, this, &ScreenProxyQt::onScreenAdded);
     connect(qApp, &QGuiApplication::screenRemoved, this, &ScreenProxyQt::onScreenRemoved);
@@ -244,6 +272,18 @@ void ScreenProxyQt::processEvent()
     if (mode != lastMode) {
         lastMode = mode;
         events.insert(AbstractScreenProxy::kMode, 0);
+        m_modeChangedRecently = true;
+
+        // 超时自动重置：避免 PrimaryChanged 信号因时序差异或丢失未到达时标志无限期保持 true
+        // 阈值依据见 kModeChangedSuppressMs 定义处注释
+        if (!m_modeChangedResetTimer) {
+            m_modeChangedResetTimer = new QTimer(this);
+            m_modeChangedResetTimer->setSingleShot(true);
+            connect(m_modeChangedResetTimer, &QTimer::timeout, this, [this]() {
+                m_modeChangedRecently = false;
+            });
+        }
+        m_modeChangedResetTimer->start(kModeChangedSuppressMs);
     }
 
     // check whether primary screen changed by fake screen

@@ -24,8 +24,20 @@ AbstractScreenProxy::AbstractScreenProxy(QObject *parent)
     eventShot = new QTimer(this);
     eventShot->setSingleShot(true);
     QObject::connect(eventShot, &QTimer::timeout, this, [=]() {
+        // 记录处理前已存在的事件键集合，processEvent 执行期间信号处理函数可能通过
+        // appendEvent 同步添加新事件，这些新事件不应被丢弃
+        const QList<AbstractScreenProxy::Event> keysBefore = events.uniqueKeys();
         processEvent();
-        events.clear();
+        // 仅移除处理前已存在的键，保留处理期间通过 appendEvent 新增的事件
+        for (const auto &key : keysBefore) {
+            events.remove(key);
+        }
+        // 仅清除 processEvent 直接插入且不在 keysBefore 中的 kMode/kScreen
+        // 避免误删处理期间通过 appendEvent 新增的同类型事件
+        if (!keysBefore.contains(AbstractScreenProxy::kMode))
+            events.remove(AbstractScreenProxy::kMode);
+        if (!keysBefore.contains(AbstractScreenProxy::kScreen))
+            events.remove(AbstractScreenProxy::kScreen);
     });
 }
 

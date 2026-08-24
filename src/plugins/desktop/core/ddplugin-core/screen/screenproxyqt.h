@@ -10,6 +10,7 @@
 #include <dfm-base/interfaces/screen/abstractscreenproxy.h>
 
 class QScreen;
+class QTimer;
 
 DDPCORE_BEGIN_NAMESPACE
 
@@ -25,6 +26,7 @@ public:
     qreal devicePixelRatio() const override;
     DFMBASE_NAMESPACE::DisplayMode displayMode() const override;
     void reset() override;
+
 public slots:
     void onPrimaryChanged();
 private slots:
@@ -41,9 +43,19 @@ protected:
 private:
     void connectScreen(DFMBASE_NAMESPACE::ScreenPointer);
     void disconnectScreen(DFMBASE_NAMESPACE::ScreenPointer);
+    /*!
+     * \brief 消费"模式最近切换"标志：读取后立即重置并停止超时定时器。
+     *
+     * 用于在 validPrimaryChanged 中抑制模式切换后延迟到达的冗余 PrimaryChanged 事件。
+     * 采用 consume 语义确保只抑制第一次冗余信号。
+     */
+    bool consumeModeChangedRecently();
+    friend bool validPrimaryChanged(ScreenProxyQt *proxy);
 
 private:
     QMap<QScreen *, DFMBASE_NAMESPACE::ScreenPointer> screenMap;
+    bool m_modeChangedRecently = false;
+    QTimer *m_modeChangedResetTimer = nullptr;
 };
 
 DDPCORE_END_NAMESPACE
