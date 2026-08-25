@@ -26,7 +26,8 @@ DDPCORE_USE_NAMESPACE
 // 500ms 足以覆盖信号延迟到达窗口；同时不超过 eventShot 合并等待时长，避免误抑制后续合法事件
 static constexpr int kModeChangedSuppressMs = 500;
 
-static bool validPrimaryChanged(ScreenProxyQt *proxy)
+DDPCORE_BEGIN_NAMESPACE
+bool validPrimaryChanged(ScreenProxyQt *proxy)
 {
     /*!
      * fix bug65195、bug88250 处理只有一个屏幕时，主屏发生改变的情况
@@ -71,6 +72,7 @@ static bool validPrimaryChanged(ScreenProxyQt *proxy)
         return false;
     }
 }
+DDPCORE_END_NAMESPACE
 
 bool ScreenProxyQt::consumeModeChangedRecently()
 {
