@@ -139,7 +139,7 @@ void DialogManager::showErrorDialogWhenOperateDeviceFailed(OperateType type, DFM
     if (type == OperateType::kMount) {
         title = *kMountFailed;
         qCWarning(logDFMBase) << "mount device failed: " << err.code << err.message;
-
+        bool errMsgFromErrMessage = false;
         if (err.code == DeviceError::kUserErrorNetworkAnonymousNotAllowed)
             errMsg = tr("Anonymous mount is not allowed");
         else if (err.code == DeviceError ::kUserErrorNetworkWrongPasswd)
@@ -153,19 +153,28 @@ void DialogManager::showErrorDialogWhenOperateDeviceFailed(OperateType type, DFM
         else if (static_cast<int>(err.code) == ENOENT)
             errMsg = tr("No such file or directory");
         else if (err.code >= DeviceError::kGIOError
-                 && err.code <= DeviceError::kGIOErrorMessageTooLarge)
+                 && err.code <= DeviceError::kGIOErrorMessageTooLarge) {
             errMsg = err.message;
-        else
+            errMsgFromErrMessage = true;
+        } else
             errMsg = tr("Error occured while mounting device");
 
         if (err.message.contains("Operation not permitted.")) {   // TASK(222725)
             errMsg = tr("The device has been blocked and you do not have permission to access it. "
                         "Please configure its connection policy in Security Center or contact your administrator.");
+            errMsgFromErrMessage = false;
         } else if (err.message.contains("Unable to open MTP device")) {
             errMsg = errMsg.replace("Unable to open MTP device", tr("Unable to open MTP device"));
         } else if (err.message.contains("Cannot access network")) {
             errMsg = tr("Failed to connect to server.");
+            errMsgFromErrMessage = false;
         }
+        // 追加系统返回的详细错误信息，帮助定位根因；四重守护避免重复或空展示
+        // Append the system-returned detailed error message to help locate the root cause;
+        // quadruple guard: errMsg non-empty (keep user-cancel suppression), err.message non-empty,
+        // not already contained, and errMsg not directly derived from err.message (avoid MTP partial-replacement duplication)
+        if (!errMsg.isEmpty() && !err.message.isEmpty() && !errMsg.contains(err.message) && !errMsgFromErrMessage)
+            errMsg += QStringLiteral("\n") + err.message;
     } else if (type == OperateType::kRemove || type == OperateType::kUnmount) {
         title = *kUnmountFailed;
         errMsg = tr("The device is busy, cannot remove now");
