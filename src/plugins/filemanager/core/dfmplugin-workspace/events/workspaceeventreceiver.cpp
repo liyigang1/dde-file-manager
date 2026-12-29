@@ -146,6 +146,10 @@ void WorkspaceEventReceiver::initConnection()
                                    WorkspaceEventReceiver::instance(), &WorkspaceEventReceiver::handleMoveToTrashFileResult);
     dpfSignalDispatcher->subscribe(GlobalEventType::kDeleteFilesResult,
                                    WorkspaceEventReceiver::instance(), &WorkspaceEventReceiver::handleMoveToTrashFileResult);
+    dpfSignalDispatcher->subscribe(GlobalEventType::kMkdirResult,
+                                   WorkspaceEventReceiver::instance(), &WorkspaceEventReceiver::handleMkdirOrTouchFileResult);
+    dpfSignalDispatcher->subscribe(GlobalEventType::kTouchFileResult,
+                                   WorkspaceEventReceiver::instance(), &WorkspaceEventReceiver::handleMkdirOrTouchFileResult);
 
     auto pluginName { DPF_NAMESPACE::LifeCycle::pluginMetaObj("dfmplugin_filepreview") };
     if (pluginName && pluginName->pluginState() == DPF_NAMESPACE::PluginMetaObject::kStarted) {
@@ -292,6 +296,14 @@ void WorkspaceEventReceiver::handlePasteFileResult(const QList<QUrl> &srcUrls, c
 
 void WorkspaceEventReceiver::handleMoveToTrashFileResult(const QList<QUrl> &srcUrls, bool ok, const QString &errMsg)
 {
+    Q_UNUSED(errMsg)
+    if (ok && !srcUrls.isEmpty())
+        WorkspaceHelper::instance()->updateRootFile(srcUrls);
+}
+
+void WorkspaceEventReceiver::handleMkdirOrTouchFileResult(const quint64 windowId, const QList<QUrl> &srcUrls, bool ok, const QString &errMsg)
+{
+    Q_UNUSED(windowId)
     Q_UNUSED(errMsg)
     if (ok && !srcUrls.isEmpty())
         WorkspaceHelper::instance()->updateRootFile(srcUrls);

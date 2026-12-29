@@ -378,15 +378,7 @@ void WorkspaceHelper::fileUpdate(const QUrl &url)
 
 void WorkspaceHelper::updateRootFile(const QList<QUrl> urls)
 {
-    // TODO(liuyangming): rename this func. clean root data cache in FileDataManager about urls.
-    //    QMutexLocker locker(&WorkspaceHelper::mutex());
-    //    for (const auto &wind : kWorkspaceMap) {
-    //        if (wind) {
-    //            FileView *view = dynamic_cast<FileView *>(wind->currentView());
-    //            if (view)
-    //                view->updateRootInfo(urls);
-    //        }
-    //    }
+    handleRefreshDir(urls);
 }
 
 void WorkspaceHelper::registerFileView(const QString &scheme)
